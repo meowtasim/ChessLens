@@ -1,5 +1,7 @@
 # Publishing checklist
 
+Use the [1280 × 800 screenshot](assets/store-screenshot-1280x800.jpg) for the listing. Keep the screenshot separate from the extension ZIP.
+
 ## 1. Verify the candidate
 
 - Open the [sample review](../tests/review.html). Run the [project checks](PROJECT.md). Load a fresh unpacked copy in Chrome and Brave. Use a completed game with two distinct usernames, profile pictures and mistakes from both sides. Confirm both player filters, All, badges, arrows and flipped-board placement.
@@ -9,16 +11,14 @@
 
 ## 2. GitHub
 
-Create an empty repository at [GitHub](https://github.com/new). Start private if you want to review the draft before making the repository public. Leave the initial README, license and ignore file unchecked. Run the following in the project folder after checking the files. Replace OWNER and REPO with the chosen repository details.
+For updates to the existing repository, review the changes before pushing.
 
 ```sh
-git init -b main
-git add .gitignore README.md manifest.json icons src tests docs
+git add README.md ingame-screenshot.png manifest.json icons src tests docs
 git diff --cached --stat
 git diff --cached
-git commit -m "Prepare initial Chess.com to Lichess review extension"
-git remote add origin https://github.com/OWNER/REPO.git
-git push -u origin main
+git commit -m "Update Chess Game Review Free"
+git push origin main
 ```
 
 Check the staged diff for personal data, private game identifiers and credentials before committing. The commands intentionally omit local planning notes. Add a license file separately once you choose one. If you use GitHub to host the privacy policy, verify its URL opens while signed out. See [GitHub's local-code guide](https://docs.github.com/en/migrations/importing-source-code/using-the-command-line-to-import-source-code/adding-locally-hosted-code-to-github).
@@ -31,8 +31,8 @@ Check the staged diff for personal data, private game identifiers and credential
 
 ```sh
 mkdir -p dist
-COPYFILE_DISABLE=1 zip -X -r dist/review-0.1.0.zip manifest.json icons src -x '*/.DS_Store' '*/._*'
-unzip -l dist/review-0.1.0.zip
+COPYFILE_DISABLE=1 zip -X -r dist/chess-game-review-free-0.1.0.zip manifest.json icons src -x '*/.DS_Store' '*/._*'
+unzip -l dist/chess-game-review-free-0.1.0.zip
 ```
 
 Start with a fresh ZIP to avoid stale files. The manifest must be at the archive root. Keep tests, drafts and repository metadata out of the upload.

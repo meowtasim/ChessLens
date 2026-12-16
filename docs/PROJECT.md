@@ -1,4 +1,4 @@
-# Project guide
+# Chess Game Review Free project guide
 
 Last reviewed 16 December 2026 · Manifest version 0.1.0
 

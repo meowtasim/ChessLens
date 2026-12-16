@@ -1,4 +1,4 @@
-# Privacy policy draft for Chess.com to Lichess Analyzer
+# Privacy policy draft for Chess Game Review Free
 
 Last edited 16 December 2026
 

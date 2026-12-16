@@ -1,6 +1,6 @@
 {
   "manifest_version": 3,
-  "name": "Chess.com to Lichess Analyzer",
+  "name": "Chess Game Review Free",
   "version": "0.1.0",
   "description": "Import finished Chess.com games to Lichess and view Lichess analysis.",
   "permissions": ["identity", "storage", "tabs", "alarms"],
@@ -14,6 +14,7 @@
   },
   "icons": {
     "16": "icons/icon-16.png",
+    "32": "icons/icon-32.png",
     "48": "icons/icon-48.png",
     "128": "icons/icon-128.png"
   },
@@ -21,6 +22,7 @@
     "default_popup": "src/popup/popup.html",
     "default_icon": {
       "16": "icons/icon-16.png",
+      "32": "icons/icon-32.png",
       "48": "icons/icon-48.png"
     }
   },

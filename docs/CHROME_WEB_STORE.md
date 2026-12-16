@@ -2,7 +2,7 @@
 
 ## Name
 
-Chess.com to Lichess Analyzer
+Chess Game Review Free
 
 ## Short description
 

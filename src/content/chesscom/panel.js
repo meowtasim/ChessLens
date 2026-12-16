@@ -110,7 +110,7 @@ window.__C2L.panel = (() => {
       <svg class="arrow" data-role="arrow" viewBox="0 0 8 8" aria-hidden="true"></svg>
       <section class="panel" data-role="panel" aria-label="Lichess game review">
         <header>
-          <h2>Game Review</h2>
+          <h2>Chess Game Review Free</h2>
           <button class="icon" data-action="collapse" aria-expanded="true" aria-label="Collapse panel">−</button>
           <button class="icon" data-action="close" aria-label="Close panel">×</button>
         </header>

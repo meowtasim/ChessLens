@@ -15,6 +15,9 @@ main {
 }
 
 h1 {
+  display: flex;
+  align-items: center;
+  gap: 9px;
   margin: 0 0 12px;
   font-size: 16px;
 }
