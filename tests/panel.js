@@ -24,6 +24,7 @@
     });
     mount();
     check(!action("analyze").hidden && action("open").hidden && role("report").hidden, "ready");
+    check(!role("disclosure").hidden && role("disclosure").textContent.includes("public"), "public import notice before Analyze");
     action("analyze").click();
     check(action("analyze").hidden && role("message").textContent === "Preparing", "pending");
     action("open").remove();
@@ -46,6 +47,7 @@
     action("filter-white").click();
     check(role("mistakes").childElementCount === 1 && action("filter-white").textContent === "Aster", "white player only");
     action("filter-black").click();
+    check(role("disclosure").hidden, "hide import notice on report");
     check(!role("report").hidden && role("white-accuracy").textContent === "94.0", "report");
     if (typeof getComputedStyle === "function") {
       for (const side of ["white", "black"]) {

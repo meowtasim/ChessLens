@@ -164,6 +164,7 @@ window.__C2L.panel = (() => {
             <ul class="mistakes" data-role="mistakes"></ul>
           </section>
           <div class="actions">
+            <div class="muted" data-role="disclosure">Selecting Analyze sends this game’s moves, player names and game details to Lichess. The imported game may be public.</div>
             <button data-action="analyze">Analyze with Lichess</button>
             <button class="secondary" data-action="open" hidden>Open on Lichess ↗</button>
           </div>
@@ -295,6 +296,7 @@ window.__C2L.panel = (() => {
     elements.message.textContent = message;
     elements.message.classList.toggle("error", error);
     elements.message.classList.toggle("pending", pending);
+    elements.disclosure.hidden = report || pending;
     elements.analyze.hidden = report || pending;
     elements.report.hidden = !report;
     elements.panel.classList.toggle("complete", report);

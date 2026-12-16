@@ -1,9 +1,9 @@
 {
   "manifest_version": 3,
   "name": "Chess Game Review Free",
-  "version": "0.1.0",
+  "version": "0.1.1",
   "description": "Import finished Chess.com games to Lichess and view Lichess analysis.",
-  "permissions": ["identity", "storage", "tabs", "alarms"],
+  "permissions": ["identity", "storage", "alarms"],
   "host_permissions": [
     "https://www.chess.com/*",
     "https://api.chess.com/*",

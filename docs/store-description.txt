@@ -1,0 +1,20 @@
+Ever finished a chess game and wondered where it all went wrong?
+
+Chess Game Review Free brings Lichess analysis directly to your Chess.com board. Review your finished games, understand your mistakes and discover better moves without manually exporting your games.
+
+What's included?
+
+• Accuracy scores for both players.
+• Inaccuracies, mistakes, blunders and missed mates.
+• Best-move arrows directly on the board.
+• Interactive evaluation graph.
+• Estimated opening, middlegame and endgame accuracy.
+• Move-by-move navigation and clickable mistakes.
+
+Simply connect your free Lichess account, open a finished Chess.com game and click Analyze.
+
+No premium subscription required. No manual PGN exports.
+
+Built for chess players who want to learn from every game.
+
+For completed games only. Analysis is subject to Lichess usage limits. This extension is independently developed and is not affiliated with Chess.com or Lichess.

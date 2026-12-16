@@ -1,4 +1,4 @@
-# Privacy policy draft for Chess Game Review Free
+# Privacy policy for Chess Game Review Free
 
 Last edited 16 December 2026
 
@@ -8,7 +8,7 @@ The extension helps you review completed Chess.com games using your Lichess acco
 
 ## What the extension reads and sends
 
-- On supported Chess.com game pages, it reads the game ID, result, player names, board orientation, visible moves and available player images. It uses these details to prepare the game record and display a review.
+- On supported Chess.com game pages, it reads the game page URL and game ID, result, player names, board orientation, visible moves and available player images. It uses these details to prepare the game record and display a review.
 - If the page lacks usable moves, the extension can request public game archives from Chess.com using the displayed player names. This can happen when you open a game, before selecting Analyze. It searches the latest two available monthly archives for the relevant game.
 - When displaying a review, the extension tries to reuse profile pictures on the page. If needed, it sends player names to the Chess.com public profile API to retrieve avatar URLs. Images may load from Chess.com or images.chesscomfiles.com.
 - Connecting to Lichess uses its authorization flow. The extension obtains an access token and account username. It does not request your password.
@@ -20,8 +20,12 @@ The extension stores your Lichess username, token, connection timestamp and cach
 
 Select **Clear analysis cache** to remove local reports. Select **Disconnect** to revoke the Lichess token and remove saved account details after successful revocation. These are separate controls. Removing the extension clears its local extension storage. Neither clearing reports nor disconnecting removes games already imported to Lichess.
 
+The extension uses game URLs and identifiers to match a report to the selected game and reopen the corresponding Lichess position. It does not build a general browsing history or log clicks, keystrokes or scrolling for analytics.
+
+The extension follows the [Chrome Web Store User Data Policy](https://developer.chrome.com/docs/webstore/program-policies/limited-use), including its Limited Use restrictions. It uses and transfers data only to provide or improve the game review features described here. It does not use that data to determine creditworthiness or for lending.
+
 The extension does not sell user data or use it for advertising. It uses the data described here to provide game reviews. Chess.com and Lichess operate their respective services independently.
 
 ## Contact
 
-[Publisher to insert a monitored support email or public support URL before publication.]
+For privacy questions, contact the publisher using the developer contact information on the [Chrome Web Store listing](https://chromewebstore.google.com/detail/lmnjghpmnffklccjgjpcdiciaodgmpgf). Please do not send passwords, access tokens or private games.

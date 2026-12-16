@@ -1,6 +1,6 @@
 # Chess Game Review Free project guide
 
-Last reviewed 16 December 2026 · Manifest version 0.1.0
+Last reviewed 16 December 2026 · Extension version 0.1.1
 
 Use this file as the current feature and implementation reference. Update the relevant sections with changes to the interface, providers, permissions, storage or tests. Keep [README](../README.md) and the [store draft](CHROME_WEB_STORE.md) aligned with user-visible changes.
 
@@ -69,11 +69,12 @@ The SVG is a non-interactive overlay. Board coordinates account for orientation 
 | --- | --- |
 | identity | Browser-managed Lichess authorization redirect |
 | storage | Account, report cache and session state |
-| tabs | Open or focus analysis tabs and deliver game-specific messages |
 | alarms | Resume analysis checks and retry after rate limiting |
 | www.chess.com | Read supported game pages, display the panel and navigate replay controls |
 | api.chess.com | Look up public player profiles for avatars and public archives for PGN |
 | lichess.org | Authorize, import PGN, request analysis in the game tab and retrieve reports |
+
+The worker opens and focuses the analysis tab by ID without the broad tabs permission. The review panel discloses the Lichess game transfer before the Analyze button.
 
 The OAuth request currently includes `preference:read`. Review its necessity before release. Local storage contains the access token, username, connection time and reports keyed by Chess.com game ID. Reports can include move notation, evaluations, comments, best moves, opening, game link and summary statistics. Extension session storage associates game IDs and browser tabs. The Lichess tab uses session storage to record an analysis request.
 
@@ -99,4 +100,4 @@ These checks simulate page and browser APIs. Before publishing, test a fresh unp
 - **No report** — inspect the Lichess tab for computer analysis availability. Retry from the panel after analysis completes. A rate limit may delay the result.
 - **Changes missing** — reload the unpacked extension and refresh the game tabs. Inspect the extension worker for request errors and the game tab for panel errors.
 
-See the [publishing checklist](PUBLISHING.md) and [privacy draft](PRIVACY.md) before distribution.
+See the [publishing checklist](PUBLISHING.md) and [privacy policy](PRIVACY.md) before distribution.

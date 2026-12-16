@@ -6,8 +6,8 @@ Use the [1280 × 800 screenshot](assets/store-screenshot-1280x800.jpg) for the l
 
 - Open the [sample review](../tests/review.html). Run the [project checks](PROJECT.md). Load a fresh unpacked copy in Chrome and Brave. Use a completed game with two distinct usernames, profile pictures and mistakes from both sides. Confirm both player filters, All, badges, arrows and flipped-board placement.
 - Test connecting, disconnecting, archive fallback, clearing reports and reviewing an already analyzed game. Verify unfinished live and daily games cannot trigger a review. Confirm the extension has no unexpected access on unrelated pages.
-- Review the need for the tabs permission and Lichess preference scope. Test any permission changes with a fresh install. Review naming, icon ownership, third-party terms and the intended license before release.
-- Fill in the contact in [the privacy policy](PRIVACY.md), remove draft wording and publish it at a stable public URL. Confirm the policy and dashboard declarations match the shipped behavior, including profile and archive lookups. See [Chrome user data guidance](https://developer.chrome.com/docs/webstore/program-policies/user-data-faq).
+- Review the need for the Lichess preference scope. Test any permission changes with a fresh install. Review naming, icon ownership, third-party terms and the intended license before release.
+- Confirm that the developer contact on the listing is monitored. Review [the privacy policy](PRIVACY.md) and publish it at a stable public URL. Confirm the policy and dashboard declarations match the shipped behavior, including profile and archive lookups. See [Chrome user data guidance](https://developer.chrome.com/docs/webstore/program-policies/user-data-faq).
 
 ## 2. GitHub
 
@@ -31,11 +31,11 @@ Check the staged diff for personal data, private game identifiers and credential
 
 ```sh
 mkdir -p dist
-COPYFILE_DISABLE=1 zip -X -r dist/chess-game-review-free-0.1.0.zip manifest.json icons src -x '*/.DS_Store' '*/._*'
-unzip -l dist/chess-game-review-free-0.1.0.zip
+COPYFILE_DISABLE=1 zip -X -r dist/chess-game-review-free-0.1.1.zip manifest.json icons src -x '*/.DS_Store' '*/._*'
+unzip -l dist/chess-game-review-free-0.1.1.zip
 ```
 
 Start with a fresh ZIP to avoid stale files. The manifest must be at the archive root. Keep tests, drafts and repository metadata out of the upload.
 
-4. Open the [developer dashboard](https://chrome.google.com/webstore/devconsole), choose **Add new item** and upload the ZIP. Complete Store listing, Privacy and Distribution. Copy the public sections of the [listing draft](CHROME_WEB_STORE.md). Explain the single purpose, permissions and site access using the [project guide](PROJECT.md). Include the public privacy URL, support details and reviewer instructions for a finished game and Lichess authorization.
+4. Open the [developer dashboard](https://chrome.google.com/webstore/devconsole), select the existing item and use **Package → Upload new package**. Complete Store listing, Privacy and Distribution. Copy the public sections of the [listing draft](CHROME_WEB_STORE.md). Use the [privacy form answers](privacy-practices.txt) to explain the single purpose, permissions and site access. Include the public privacy URL, support details and reviewer instructions for a finished game and Lichess authorization.
 5. Verify the store-assigned extension ID and OAuth redirect flow. Test with a limited audience before public release. Submit for review and choose deferred publication if you want a final check. See [Chrome's publishing instructions](https://developer.chrome.com/docs/webstore/publish).

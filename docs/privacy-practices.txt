@@ -1,0 +1,50 @@
+CHESS GAME REVIEW FREE — PRIVACY PRACTICES
+Version 0.1.1
+
+Upload the new package to the existing store item first. Copy each paragraph below into its matching field.
+
+SINGLE PURPOSE DESCRIPTION
+
+Help players review completed Chess.com games by importing a selected game into Lichess and displaying its computer analysis, accuracy scores and move recommendations alongside the original board.
+
+ALARMS JUSTIFICATION
+
+Lichess analysis can take time. A one-time alarm lets the extension resume checking a pending report if the background worker stops, or retry after Lichess asks it to wait. The extension clears the alarm when the report arrives or the check times out.
+
+HOST PERMISSION JUSTIFICATION
+
+www.chess.com lets the extension identify supported game pages, read the moves and player details, display the report and navigate the replay board. api.chess.com provides public player avatars and a fallback game record when the page does not supply usable moves. lichess.org is used to authorize the user's account, import the selected game, request analysis in the imported game's tab and retrieve the report.
+
+IDENTITY JUSTIFICATION
+
+The extension uses Chrome's identity API to open the Lichess sign-in and authorization flow and receive the redirect when the user connects their account. Lichess handles sign-in. The extension never asks for the user's password.
+
+STORAGE JUSTIFICATION
+
+Local extension storage keeps the Lichess access token, username, connection time and cached reports so users can reopen a review without signing in or importing the same game again. Session storage links a pending analysis to its game and browser tabs and supports retries. Users can disconnect and clear cached reports separately in the popup.
+
+TABS
+
+Version 0.1.1 removes this permission. If this field is still required, verify that the dashboard is showing the new package and reload the Privacy practices tab.
+
+REMOTE CODE
+
+Select No. All executable scripts are bundled with the extension. The remote services return game data, player information, images and authorization responses.
+
+DATA USAGE — recommended selections for this build
+
+Select Personally identifiable information (player and account usernames, profile images), Authentication information (Lichess access token), Website content (game records, moves, results and analysis), and Web history (the specific game URLs and identifiers used to associate reviews and reopen positions).
+
+Leave health information, financial and payment information, personal communications, location and user activity unchecked for this build. The extension responds to review controls but does not record an interaction history or collect mouse, keyboard or scrolling telemetry.
+
+CERTIFICATION — publisher action
+
+Read the three statements in the dashboard and confirm each only if it is true for the extension and your actual practices. Confirm no sales or transfers outside approved uses, no use or transfer unrelated to the single purpose, and no creditworthiness or lending use. The extension sends selected game records to Lichess and can request archives and profile information from Chess.com.
+
+PRIVACY POLICY URL
+
+Publish docs/PRIVACY.md at a stable public URL. Verify it opens while signed out, then paste that URL here. The file refers users to the listing's developer contact. Make sure it will be visible and monitored.
+
+TEST INSTRUCTIONS — separate dashboard tab
+
+Open the extension popup and connect a Lichess account. Open a completed standard Chess.com game on its analysis page. Select Analyze with Lichess. Keep the imported Lichess tab open while the report is prepared. On Chess.com, select a nonzero mistake count and a move to inspect the replay. Use the popup to clear the analysis cache and disconnect the account.
