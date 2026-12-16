@@ -1,0 +1,85 @@
+<!doctype html>
+<html lang="en">
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Game review preview</title>
+<style>
+  body { margin: 0; background: #171715; color: #eee; font: 15px system-ui; }
+  main { display: flex; justify-content: center; gap: 16px; margin: 3vh auto; }
+  article { width: min(36vw,400px); }
+  .analysis-sidebar { width: min(420px, 55vw); height: 94vh; background: #302e2b; border-radius: 16px; }
+  .board { display: grid; grid-template-columns: repeat(8,1fr); aspect-ratio: 1; margin-bottom: 16px; }
+  .board span { display: grid; place-items: center; font: min(4vw,40px)/1 serif; color: #151515; }
+  .board .white { color: white; text-shadow: 0 1px 3px black; }
+  .move-list { display: flex; flex-wrap: wrap; gap: 6px; }
+  button { background: #403d39; color: white; border: 0; padding: 8px; border-radius: 5px; }
+  button[aria-current=true] { background: #aedb80; color: #15200a; }
+  @media (max-width: 620px) { article { width: 92vw; } .analysis-sidebar { display: none; } }
+</style>
+<main>
+  <article>
+    <h1>Review preview</h1>
+    <p>Illustrative scores and recommendations. Click a colored count to filter key moves. Select a move to see the suggested alternative.</p>
+    <div class="board"></div>
+    <div class="move-list"></div>
+    <p><button onclick="location.reload()">Reset preview</button></p>
+  </article>
+  <aside class="analysis-sidebar"></aside>
+</main>
+<script src="../src/content/chesscom/review.js"></script>
+<script src="../src/content/chesscom/panel.js"></script>
+<script>
+  const moves = "e4 e5 Nf3 Nc6 Bb5 a6 Ba4 Nf6 O-O Be7 Re1 b5 Bb3 d6 c3 O-O h3 Nb8 d4 Nbd7 c4 c6 Nc3 Qc7".split(" ");
+  const list = document.querySelector(".move-list");
+  const sequence = "e2e4 e7e5 g1f3 b8c6 f1b5 a7a6 b5a4 g8f6 e1g1".split(" ")
+    .concat("f8e7 f1e1 b7b5 a4b3 d7d6 c2c3 e8g8 h2h3 c6b8 d2d4 b8d7 c3c4 c7c6 b1c3 d8c7".split(" "));
+  const board = document.querySelector(".board");
+  const index = square => 8 * (8 - Number(square[1])) + square.charCodeAt(0) - 97;
+  function render(ply) {
+    const pieces = [...("♜♞♝♛♚♝♞♜" + "♟".repeat(8) + " ".repeat(32) + "♙".repeat(8) + "♖♘♗♕♔♗♘♖")];
+    function apply(move) {
+      pieces[index(move.slice(2))] = pieces[index(move)];
+      pieces[index(move)] = " ";
+    }
+    for (const move of sequence.slice(0,ply)) {
+      apply(move);
+      if (move === "e1g1") apply("h1f1");
+      if (move === "e8g8") apply("h8f8");
+    }
+    board.replaceChildren();
+    pieces.forEach((piece,i) => {
+      const tile = document.createElement("span");
+      tile.style.background = (i + Math.floor(i/8)) % 2 ? "#809661" : "#ebe9d4";
+      if ("♙♖♘♗♕♔".includes(piece)) tile.className = "white";
+      tile.textContent = piece;
+      board.append(tile);
+    });
+  }
+  render(0);
+  moves.forEach((san,i) => {
+    const node = document.createElement("button");
+    node.dataset.ply = i+1;
+    node.textContent = (i % 2 ? "" : (i/2+1) + ". ") + san;
+    node.onclick = () => {
+      render(i+1);
+      for (const child of list.children) child.setAttribute("aria-current",String(child === node));
+    };
+    list.append(node);
+  });
+  const panel = window.__C2L.panel;
+  panel.mount({ playerColor: "white", pgn: '[White "KnightOwl"]\n[Black "RookRunner"]' }, {});
+  panel.showReport({
+    opening: {name: "Ruy Lopez · Closed Variation"},
+    white: {accuracy: 79, acpl: 62},
+    black: {accuracy: 86.4, acpl: 39},
+    division: {middle: 9, end: 19},
+    moves,
+    evals: [35,50,28,140,100,121,-100,-80,-150,21,1,80,-90,20,15,200,130,170,-310,-245,-300,-120,-190,15].map(value=>({eval:value})),
+    keyMistakes: [
+      {ply:4,best:"g8f6",severity:"Inaccuracy"}, {ply:7,best:"b5c6",severity:"Mistake"},
+      {ply:16,best:"c8g4",severity:"Mistake"}, {ply:19,best:"b1d2",severity:"Blunder"},
+      {ply:22,best:"b5c4",severity:"Inaccuracy"}
+    ]
+  });
+</script>
+</html>

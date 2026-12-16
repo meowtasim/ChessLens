@@ -1,0 +1,44 @@
+{
+  "manifest_version": 3,
+  "name": "Chess.com to Lichess Analyzer",
+  "version": "0.1.0",
+  "description": "Import finished Chess.com games to Lichess and view Lichess analysis.",
+  "permissions": ["identity", "storage", "tabs", "alarms"],
+  "host_permissions": [
+    "https://www.chess.com/*",
+    "https://api.chess.com/*",
+    "https://lichess.org/*"
+  ],
+  "background": {
+    "service_worker": "src/background/service-worker.js"
+  },
+  "icons": {
+    "16": "icons/icon-16.png",
+    "48": "icons/icon-48.png",
+    "128": "icons/icon-128.png"
+  },
+  "action": {
+    "default_popup": "src/popup/popup.html",
+    "default_icon": {
+      "16": "icons/icon-16.png",
+      "48": "icons/icon-48.png"
+    }
+  },
+  "content_scripts": [
+    {
+      "matches": ["https://www.chess.com/*"],
+      "js": [
+        "src/content/chesscom/pgn-extractor.js",
+        "src/content/chesscom/review.js",
+        "src/content/chesscom/panel.js",
+        "src/content/chesscom/observer.js"
+      ],
+      "run_at": "document_idle"
+    },
+    {
+      "matches": ["https://lichess.org/*"],
+      "js": ["src/content/lichess/auto-analyze.js"],
+      "run_at": "document_idle"
+    }
+  ]
+}

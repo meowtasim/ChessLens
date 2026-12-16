@@ -1,0 +1,41 @@
+# Publishing checklist
+
+## 1. Verify the candidate
+
+- Open the [sample review](../tests/review.html). Run the [project checks](PROJECT.md). Load a fresh unpacked copy in Chrome and Brave. Use a completed game with two distinct usernames, profile pictures and mistakes from both sides. Confirm both player filters, All, badges, arrows and flipped-board placement.
+- Test connecting, disconnecting, archive fallback, clearing reports and reviewing an already analyzed game. Verify unfinished live and daily games cannot trigger a review. Confirm the extension has no unexpected access on unrelated pages.
+- Review the need for the tabs permission and Lichess preference scope. Test any permission changes with a fresh install. Review naming, icon ownership, third-party terms and the intended license before release.
+- Fill in the contact in [the privacy policy](PRIVACY.md), remove draft wording and publish it at a stable public URL. Confirm the policy and dashboard declarations match the shipped behavior, including profile and archive lookups. See [Chrome user data guidance](https://developer.chrome.com/docs/webstore/program-policies/user-data-faq).
+
+## 2. GitHub
+
+Create an empty repository at [GitHub](https://github.com/new). Start private if you want to review the draft before making the repository public. Leave the initial README, license and ignore file unchecked. Run the following in the project folder after checking the files. Replace OWNER and REPO with the chosen repository details.
+
+```sh
+git init -b main
+git add .gitignore README.md manifest.json icons src tests docs
+git diff --cached --stat
+git diff --cached
+git commit -m "Prepare initial Chess.com to Lichess review extension"
+git remote add origin https://github.com/OWNER/REPO.git
+git push -u origin main
+```
+
+Check the staged diff for personal data, private game identifiers and credentials before committing. The commands intentionally omit local planning notes. Add a license file separately once you choose one. If you use GitHub to host the privacy policy, verify its URL opens while signed out. See [GitHub's local-code guide](https://docs.github.com/en/migrations/importing-source-code/using-the-command-line-to-import-source-code/adding-locally-hosted-code-to-github).
+
+## 3. Chrome Web Store
+
+1. [Register a developer account](https://developer.chrome.com/docs/webstore/register) with a monitored email and pay the one-time registration fee.
+2. Prepare a 128 × 128 icon, at least one 1280 × 800 or 640 × 400 screenshot and a 440 × 280 promotional tile. Use real extension screens and game data you have permission to share. Check [listing specifications](https://developer.chrome.com/docs/webstore/cws-dashboard-listing).
+3. Rebuild the ZIP after any code or manifest change. On macOS, run these commands from the project root. Use a new version for each store update.
+
+```sh
+mkdir -p dist
+COPYFILE_DISABLE=1 zip -X -r dist/review-0.1.0.zip manifest.json icons src -x '*/.DS_Store' '*/._*'
+unzip -l dist/review-0.1.0.zip
+```
+
+Start with a fresh ZIP to avoid stale files. The manifest must be at the archive root. Keep tests, drafts and repository metadata out of the upload.
+
+4. Open the [developer dashboard](https://chrome.google.com/webstore/devconsole), choose **Add new item** and upload the ZIP. Complete Store listing, Privacy and Distribution. Copy the public sections of the [listing draft](CHROME_WEB_STORE.md). Explain the single purpose, permissions and site access using the [project guide](PROJECT.md). Include the public privacy URL, support details and reviewer instructions for a finished game and Lichess authorization.
+5. Verify the store-assigned extension ID and OAuth redirect flow. Test with a limited audience before public release. Submit for review and choose deferred publication if you want a final check. See [Chrome's publishing instructions](https://developer.chrome.com/docs/webstore/publish).

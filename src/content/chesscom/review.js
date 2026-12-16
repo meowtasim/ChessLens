@@ -1,0 +1,279 @@
+window.__C2L = window.__C2L || {};
+
+window.__C2L.review = (() => {
+  function score(item) {
+    if (Number.isFinite(item?.mate)) return Math.sign(item.mate || 1) * 10000;
+    return Number.isFinite(item?.eval) ? item.eval : null;
+  }
+
+  function evaluation(item) {
+    if (Number.isFinite(item?.mate)) return (item.mate < 0 ? "−" : "") + "M" + Math.abs(item.mate);
+    if (!Number.isFinite(item?.eval)) return "—";
+    return (item.eval > 0 ? "+" : "") + (item.eval / 100).toFixed(2);
+  }
+
+  function phaseAt(division, ply) {
+    if (Number.isInteger(division?.end) && ply >= division.end) return "end";
+    if (!Number.isInteger(division?.middle)) return null;
+    return ply >= division.middle ? "middle" : "opening";
+  }
+
+  // Mean move accuracy per phase, not the weighted whole-game metric.
+  // https://lichess.org/page/accuracy
+  function phaseScores(report, side) {
+    const groups = { opening: [], middle: [], end: [] };
+    const sign = side === "white" ? 1 : -1;
+    const win = cp => 100 / (1 + Math.exp(-0.00368208 * sign * cp));
+    report.evals.forEach((item, i) => {
+      if (i % 2 !== (side === "white" ? 0 : 1)) return;
+      const phase = phaseAt(report.division, i + 1);
+      const before = score(report.evals[i - 1]);
+      const after = score(item);
+      if (!phase || before === null || after === null) return;
+      const loss = Math.max(0, win(before) - win(after));
+      groups[phase].push(Math.max(0, 103.1668 * Math.exp(-0.04354 * loss) - 3.1669));
+    });
+    return Object.values(groups).map(values => values.length
+      ? Math.round(values.reduce((a, b) => a + b, 0) / values.length)
+      : null);
+  }
+
+  function mainLine() {
+    const selectors = [
+      ".main-line [data-node], [data-node].main-line, .main-line [data-ply], .main-line-row [data-node]",
+      "wc-simple-move-list [data-node], .move-list-row [data-node], .analysis-move-list [data-node]",
+      "wc-simple-move-list [data-ply], .move-list [data-ply], wc-move-list [data-ply]",
+      "wc-move-list [data-node], .move-list [data-node], .node[data-node], .move-node[data-node]",
+      ".main-line .node, .main-line .move-text-component, .main-line .move-node, .main-line-row .node, .main-line-row .move-text-component"
+    ];
+    for (const selector of selectors) {
+      const nodes = [...document.querySelectorAll(selector)].filter(node =>
+        node.getClientRects().length && !node.closest(".variation, .variation-line, .sub-line") &&
+        !node.querySelector(selector));
+      if (!nodes.length) continue;
+      const main = nodes.filter(node => !node.dataset.node || !/^\d+-\d+$/.test(node.dataset.node) ||
+        node.dataset.node.startsWith("0-"));
+      return main.length ? main : nodes;
+    }
+    return [];
+  }
+
+  function moveNode(ply, nodes = mainLine()) {
+    const first = nodes[0]?.dataset.ply;
+    if (first != null) {
+      const index = ply - (first === "0" ? 1 : 0);
+      return nodes.find(node => Number(node.dataset.ply) === index);
+    }
+    return nodes[ply - 1];
+  }
+
+  function selectedPly(nodes) {
+    return nodes.findIndex(node => node.matches(".selected, .active, .highlight, [aria-current=true]") ||
+      node.querySelector(".selected, .active, [aria-current=true]")) + 1;
+  }
+
+  function control(direction) {
+    const action = { next: "forward", previous: "backward", last: "end", first: "start" }[direction];
+    const selector = [
+      `button[data-cy="${direction}-move"]`, `button[data-cy="move-${action}"]`,
+      `button[data-cy="game-controls-${direction}"]`, `button.game-controls-move-${action}`,
+      `button[aria-label="${direction} move" i]`, `button[title="${direction} move" i]`,
+      `button[aria-label="go to ${direction} move" i]`
+    ].join(", ");
+    return [...document.querySelectorAll(selector)].find(button =>
+      button.getClientRects().length && !button.disabled && button.getAttribute("aria-disabled") !== "true");
+  }
+
+  function navigate(report, ply, previous) {
+    const nodes = mainLine();
+    const current = selectedPly(nodes);
+    const node = moveNode(ply, nodes);
+    const from = current || previous;
+    // Prefer Chess.com's own controls when stepping through a known position.
+    if (from && (current || !node) && Math.abs(ply - from) === 1) {
+      const button = control(ply > from ? "next" : "previous");
+      if (button) {
+        button.click();
+        return true;
+      }
+    }
+    if (!node) {
+      const edge = ply === 1 ? control("first") : ply === report.evals.length && control("last");
+      if (!edge) return false;
+      edge.click();
+      if (ply === 1) {
+        const next = control("next");
+        if (!next) return false;
+        next.click();
+      }
+      return true;
+    }
+    const expected = report.moves?.[ply - 1];
+    const actual = node.dataset.san || node.querySelector("[data-san]")?.dataset.san;
+    if (expected && actual && expected.replace(/[+#]$/, "") !== actual.replace(/[+#]$/, "")) return false;
+    const target = node.querySelector(".node, .move-text-component, .move-text, [data-san]") || node;
+    target.click();
+    return true;
+  }
+
+  const settle = () => new Promise(resolve => setTimeout(resolve, 80));
+
+  // Prefer a direct jump. Some analysis layouts only expose step controls,
+  // and others render move labels that ignore synthetic clicks.
+  async function jump(report, ply, previous, active) {
+    const nodes = mainLine();
+    const current = selectedPly(nodes);
+    if (ply === 0) {
+      const start = control("first") || (current === 1 && control("previous"));
+      if (!start) return false;
+      start.click();
+      await settle();
+      return active() && !selectedPly(mainLine());
+    }
+    if (current === ply) return true;
+    const target = moveNode(ply, nodes);
+    if (target) {
+      if (!navigate(report, ply, previous)) return false;
+      await settle();
+      if (!active()) return false;
+      const selected = selectedPly(mainLine());
+      if (selected === ply || (!selected && !current)) return true;
+    }
+
+    let from = selectedPly(mainLine());
+    if (!from) {
+      const last = control("last");
+      const first = control("first");
+      const useLast = last && (!first || report.evals.length - ply < ply);
+      const edge = useLast ? last : first;
+      if (edge) {
+        edge.click();
+        await settle();
+        if (!active()) return false;
+        from = useLast ? report.evals.length : 0;
+      } else if (previous && !target) {
+        from = previous;
+      } else {
+        return false;
+      }
+    }
+
+    const direction = ply > from ? "next" : "previous";
+    const step = direction === "next" ? 1 : -1;
+    for (let position = from; position !== ply; position += step) {
+      if (!active()) return false;
+      const button = control(direction);
+      if (!button) return false;
+      button.click();
+      await settle();
+      if (!active()) return false;
+      const selected = selectedPly(mainLine());
+      if (selected === ply) return true;
+      if (selected && selected !== position + step) return false;
+    }
+    return true;
+  }
+
+  function squareCenter(square, flipped) {
+    const file = square.charCodeAt(0) - 97;
+    const rank = Number(square[1]) - 1;
+    return [(flipped ? 7 - file : file) + 0.5, (flipped ? rank : 7 - rank) + 0.5];
+  }
+
+  function destination(san, ply) {
+    const move = (san || "").replace(/[+#!?]+$/, "").replaceAll("0", "O");
+    if (/^O-O(-O)?$/.test(move)) {
+      return (move === "O-O" ? "g" : "c") + (ply % 2 ? "1" : "8");
+    }
+    return move.match(/([a-h][1-8])(?:=[QRBN])?$/)?.[1];
+  }
+
+  function drawArrow(svg, best, flipped) {
+    if (!/^[a-h][1-8][a-h][1-8][qrbn]?$/.test(best)) return;
+    const [x, y] = squareCenter(best.slice(0, 2), flipped);
+    const [endX, endY] = squareCenter(best.slice(2, 4), flipped);
+    const length = Math.hypot(endX - x, endY - y);
+    if (!length) return false;
+    const angle = Math.atan2(endY - y, endX - x) * 180 / Math.PI;
+    const neck = length - 0.42;
+    const path = document.createElementNS("http://www.w3.org/2000/svg", "path");
+    path.setAttribute("transform", `translate(${x} ${y}) rotate(${angle})`);
+    path.setAttribute("d", `M0 -.09 H${neck} V-.25 L${length} 0 L${neck} .25 V.09 H0 Z`);
+    path.setAttribute("fill", "#80dd72");
+    path.setAttribute("fill-opacity", ".56");
+    svg.append(path);
+  }
+
+  function drawOverlay(svg, board, { best, square, symbol, color }) {
+    const rect = board.getBoundingClientRect();
+    svg.replaceChildren();
+    if (!rect.width || !rect.height) return false;
+    const flipped = board.matches(".flipped, [orientation=black], [flipped=true]") ||
+      Boolean(board.closest(".board.flipped"));
+    drawArrow(svg, best, flipped);
+    if (square && symbol) {
+      const [file, rank] = squareCenter(square, flipped);
+      const x = Math.min(7.77, file + .37);
+      const y = Math.max(.23, rank - .37);
+      const circle = document.createElementNS("http://www.w3.org/2000/svg", "circle");
+      circle.setAttribute("cx", x);
+      circle.setAttribute("cy", y);
+      circle.setAttribute("r", ".215");
+      circle.setAttribute("fill", color);
+      const text = document.createElementNS("http://www.w3.org/2000/svg", "text");
+      text.setAttribute("x", x);
+      text.setAttribute("y", y + .086);
+      text.setAttribute("font-size", ".25");
+      text.setAttribute("font-weight", "900");
+      text.setAttribute("text-anchor", "middle");
+      text.setAttribute("fill", "#241e18");
+      text.textContent = symbol;
+      svg.append(circle);
+      svg.append(text);
+    }
+    if (!svg.childElementCount) return false;
+    Object.assign(svg.style, {
+      left: rect.left + "px", top: rect.top + "px",
+      width: rect.width + "px", height: rect.height + "px", display: "block"
+    });
+    return true;
+  }
+
+  function avatarUrl(src) {
+    return typeof src === "string" && /^https:\/\/(?:images\.chesscomfiles\.com|(?:[\w-]+\.)*chess\.com)\//i.test(src)
+      ? src : null;
+  }
+
+  function player(side, context) {
+    const label = side === "white" ? "White" : "Black";
+    const tag = context.pgn?.match(new RegExp('^\\[' + label + ' "([^"]+)"\\]', "m"))?.[1];
+    const name = tag && tag !== label && tag !== "?" ? tag : "";
+    const position = context.playerColor === side ? "bottom" : "top";
+    const container = document.querySelector(`.player-${side}, #player-${position}, .player-${position}, [data-cy="player-${position}"]`);
+    const selector = "[data-test-element='user-tagline-username'], .user-username-component, a[href*='/member/']";
+    const username = document.querySelector(`[data-test-element="${side}-username"]`) ||
+      container?.querySelector(selector);
+    const display = name || username?.textContent?.trim() || label;
+    const match = [...document.querySelectorAll(selector)].find(el =>
+      el.textContent.trim().toLowerCase() === display.toLowerCase());
+    const card = match?.closest(".player-component, .player-row, .player-tagline, .player-info, .user-tagline, .player-top, .player-bottom, #player-top, #player-bottom") ||
+      (username?.textContent?.trim() === display ? container : null);
+    const image = card?.querySelector("img[class*='avatar'], [class*='avatar'] img, img[src*='/avatars/'], img[src*='/uploads/v1/user/']");
+    const src = avatarUrl(image?.currentSrc) || avatarUrl(image?.src) || avatarUrl(image?.dataset?.src);
+    return { display, src, username: name || username?.textContent?.trim() };
+
+  }
+
+  function moveLabel(report, ply) {
+    let san = report.moves?.[ply - 1];
+    if (!san) {
+      const node = moveNode(ply);
+      if (node) san = typeof c2lSanFromMoveNode === "function"
+        ? c2lSanFromMoveNode(node) : node.getAttribute("data-san");
+    }
+    const side = ply % 2 ? "White" : "Black";
+    return Math.ceil(ply / 2) + (ply % 2 ? ". " : "… ") + (san || side);
+  }
+
+  return { avatarUrl, drawOverlay, destination, squareCenter, score, evaluation, phaseScores, moveLabel, navigate, jump, player, currentPly: () => selectedPly(mainLine()) };
+})();
