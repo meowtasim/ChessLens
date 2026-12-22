@@ -27,12 +27,17 @@ for (const [move, ply, expected] of [
 ]) check(review.destination(move, ply) === expected, move);
 const mark = { best: "c7c5", square: "e5", symbol: "??", color: "#ff6262" };
 review.drawOverlay(svg, board, mark);
-const [arrow, badge, text] = svg.children;
+const [frame, arrow, badge, text] = svg.children;
+check(frame.tag === "rect" && frame.stroke === mark.color && frame["fill-opacity"] < .3, "subtle destination square");
 check(arrow.tag === "path" && !arrow.stroke && arrow["fill-opacity"] < 1, "borderless translucent arrow");
 check(badge.cx > 4.5 && badge.cy < 3.5 && text.textContent === "??", "badge at upper right");
 board.matches = () => true;
 review.drawOverlay(svg, board, { ...mark, best: null });
-check(svg.childElementCount === 2 && svg.children[0].cx > 3.5 && svg.children[0].cx < 4 &&
-  svg.children[0].cy < 4.5, "flipped badge without recommendation");
+check(svg.childElementCount === 3 && svg.children[1].cx > 3.5 && svg.children[1].cx < 4 &&
+  svg.children[1].cy < 4.5, "flipped badge without recommendation");
 review.drawOverlay(svg, board, { ...mark, square: "a1" });
-check(svg.children[1].cx + .215 <= 8 && svg.children[1].cy >= .215, "corner stays visible");
+check(svg.children[2].cx + .215 <= 8 && svg.children[2].cy >= .215, "corner stays visible");
+
+board.querySelectorAll = () => [{className:"highlight square-57"}, {className:"highlight square-55"}];
+review.drawOverlay(svg, board, mark);
+check(svg.children[0].tag === "rect" && svg.children[0].width === 1 && svg.children[1].stroke === mark.color, "matching origin and destination");

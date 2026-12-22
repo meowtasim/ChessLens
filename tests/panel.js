@@ -82,7 +82,9 @@
     check(action("filter-white").getAttribute("aria-pressed") === "true" &&
       role("mistakes").childElementCount === 1 && role("key-title").textContent.includes("Blunder"),
       "count filters by player and category");
-    role("white-miss").click();
+    check(role("graph").getAttribute("aria-valuenow") === "5", "jump to first blunder");
+    role("white-mate").click();
+    check(role("graph").getAttribute("aria-valuenow") === "3", "jump to first missed mate");
     check(role("mistakes").childElementCount === 1 && role("key-title").textContent.includes("Missed mate"), "missed mate tally");
     action("filter-white").click();
     check(role("mistakes").childElementCount === 2, "player filter clears category");

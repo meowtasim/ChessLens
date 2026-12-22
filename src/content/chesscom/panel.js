@@ -2,10 +2,12 @@ window.__C2L = window.__C2L || {};
 
 window.__C2L.panel = (() => {
   const review = window.__C2L.review;
-  const symbols = { Inaccuracy: "?!", Mistake: "?", "Missed mate": "×", Blunder: "??" };
-  const colors = { warning: "#f7c631", mistake: "#ffa45b", blunder: "#ff4735", miss: "#ff766b" };
-  const categories = { inaccuracy: "Inaccuracy", mistake: "Mistake", miss: "Missed mate", blunder: "Blunder" };
+  const symbols = { Brilliant: "!!", Great: "!", Tricky: "⁉", Book: "B", Best: "★", Excellent: "✓", Good: "✓", Miss: "×", Inaccuracy: "?!", Mistake: "?", "Missed mate": "×", Blunder: "??" };
+  const colors = { brilliant: "#2cd6bb", great: "#77b9eb", tricky: "#c4a3eb", book: "#dcb686", best: "#a5d65b", excellent: "#90c674", good: "#acd29c", warning: "#f7c631", mistake: "#ffa45b", blunder: "#ff4735", miss: "#ff766b" };
+  const categories = { brilliant: "Brilliant", great: "Great", tricky: "Tricky", book: "Book", best: "Best", excellent: "Excellent", good: "Good", inaccuracy: "Inaccuracy", mistake: "Mistake", miss: "Miss", mate: "Missed mate", blunder: "Blunder" };
   let reportData;
+  let stopFollowing;
+  let jumping = false;
   let navigationId = 0;
   let cursor;
   let layoutObserver;
@@ -131,9 +133,10 @@ window.__C2L.panel = (() => {
               <strong class="score dark" data-role="black-accuracy"></strong>
             </div>
             <div class="breakdown">
+              <p class="muted" data-role="sources"></p>
               ${Object.entries(categories).map(([key, severity]) => {
                 const style = tone(severity);
-                return `<div class="tally">
+                return `<div class="tally" data-role="row-${key}">
                   <span class="label">${severity}</span>
                   <button class="${style}" data-role="white-${key}"></button>
                   <b class="badge ${style}" aria-hidden="true">${symbols[severity]}</b>
@@ -209,10 +212,12 @@ window.__C2L.panel = (() => {
         case "collapse": {
           const collapsed = elements.panel.classList.toggle("collapsed");
           if (collapsed) {
+            jumping = false;
             navigationId++;
             hideOverlay();
-          } else if (!elements.report.hidden) selectMove(context.ply, false);
+          }
           button.setAttribute("aria-expanded", String(!collapsed));
+          if (!collapsed && !elements.report.hidden) selectMove(context.ply, false);
           button.setAttribute("aria-label", collapsed ? "Expand panel" : "Collapse panel");
           button.textContent = collapsed ? "+" : "−";
           break;
@@ -227,6 +232,8 @@ window.__C2L.panel = (() => {
         case "tally": {
           const [side, category] = button.dataset.role.split("-");
           renderKeyMoves(side, category);
+          const first = matchingMoves(side, category)[0];
+          if (first) selectMove(first.ply, true, true);
           elements["key-title"].style.scrollMarginTop = (elements.tools.offsetHeight + 8) + "px";
           elements["key-title"].focus({ preventScroll: true });
           elements["key-title"].scrollIntoView({ block: "start" });
@@ -278,6 +285,8 @@ window.__C2L.panel = (() => {
 
   function remove() {
     navigationId++;
+    stopFollowing?.();
+    jumping = false;
     hideOverlay();
     host?.cleanup?.();
     host?.remove();
@@ -290,6 +299,7 @@ window.__C2L.panel = (() => {
     if (!host) return;
     ensurePanel();
     if (!report) {
+      stopFollowing?.();
       navigationId++;
       hideOverlay();
     }
@@ -308,7 +318,7 @@ window.__C2L.panel = (() => {
   }
 
   function tone(severity) {
-    return { Inaccuracy: "warning", Mistake: "mistake", "Missed mate": "miss", Blunder: "blunder" }[severity] || "warning";
+    return { Inaccuracy: "warning", "Missed mate": "miss" }[severity] || severity.toLowerCase();
   }
 
   let clearOverlay;
@@ -333,7 +343,7 @@ window.__C2L.panel = (() => {
       best: mistake.best,
       square: review.destination(review.moveLabel(reportData, ply), ply),
       symbol: symbols[mistake.severity],
-      color: colors[tone(mistake.severity)]
+      color: colors[tone(mistake.severity)] || "#b9db78"
     };
     const redraw = () => {
       if (id !== navigationId) return;
@@ -347,17 +357,15 @@ window.__C2L.panel = (() => {
     window.addEventListener("scroll", redraw, true);
     window.addEventListener("resize", redraw);
     const dismiss = event => {
-      if (event.target !== host) hideOverlay();
+      if (event.target !== host && event.type === "pointerdown") hideOverlay();
     };
     document.addEventListener("pointerdown", dismiss, true);
-    document.addEventListener("keydown", dismiss, true);
     clearOverlay = () => {
       resize.disconnect();
       orientation.disconnect();
       window.removeEventListener("scroll", redraw, true);
       window.removeEventListener("resize", redraw);
       document.removeEventListener("pointerdown", dismiss, true);
-      document.removeEventListener("keydown", dismiss, true);
     };
   }
 
@@ -373,6 +381,7 @@ window.__C2L.panel = (() => {
     const count = reportData.evals.length;
     if (ply < 1 || ply > count) return;
     const id = ++navigationId;
+    jumping = keyMove;
     const previous = context.ply;
     hideOverlay();
     context.ply = ply;
@@ -381,10 +390,12 @@ window.__C2L.panel = (() => {
     elements.move.textContent = review.moveLabel(reportData, ply);
     elements.eval.textContent = review.evaluation(reportData.evals[ply - 1]);
     elements.progress.textContent = ply + " / " + count;
-    const mistake = reportData.keyMistakes?.find(item => item.ply === ply);
+    const mistake = reportData.classified.find(item => item.ply === ply);
+    const highlight = mistake || { ply, severity: "Move" };
     elements.note.textContent = mistake
       ? (symbols[mistake.severity] || "") + " " + (mistake.comment || mistake.severity) +
         (mistake.best ? " · Best " + bestLabel(mistake.best) : "") : "";
+    if (mistake?.source) elements.note.textContent += " · " + mistake.source;
     elements.note.className = mistake ? "note " + tone(mistake.severity) : "note";
     elements.graph.setAttribute("aria-valuenow", String(ply));
     elements.graph.setAttribute("aria-valuemax", String(count));
@@ -404,13 +415,14 @@ window.__C2L.panel = (() => {
       const finish = moved => {
         if (!active()) return;
         elements.progress.textContent = progress + (moved ? "" : " · Board unavailable");
-        if (moved) showOverlay(mistake, id);
+        jumping = false;
+        if (moved) showOverlay(highlight, id);
       };
       review.jump(reportData, ply, previous, active).then(finish, () => finish(false));
     } else if (sync && !review.navigate(reportData, ply, previous || null)) {
       elements.progress.textContent += " · Board unavailable";
     } else {
-      showOverlay(mistake, id);
+      showOverlay(highlight, id);
     }
   }
 
@@ -477,14 +489,22 @@ window.__C2L.panel = (() => {
     context.lichessUrl = report.lichessUrl || context.lichessUrl;
     setState("Analysis complete.", { report: true });
 
-    const keyMistakes = [...(report.keyMistakes || [])];
+    const keyMistakes = review.classify(report);
     const known = new Set(keyMistakes.map(item => item.ply));
     report.evals.forEach((_, i) => {
       if (!known.has(i + 1) && missedMate(report, i + 1)) {
         keyMistakes.push({ ply: i + 1, severity: "Missed mate" });
       }
     });
-    reportData = { ...report, keyMistakes: keyMistakes.sort((a,b) => a.ply - b.ply) };
+    reportData = { ...report, classified: keyMistakes.sort((a,b) => a.ply - b.ply) };
+    elements.sources.textContent = "Shown when available · ~ estimated from opening or scores";
+    for (const [key, title] of Object.entries(categories)) {
+      const row = elements["row-" + key];
+      const items = matchingMoves("all", key);
+      row.hidden = !items.length && !["inaccuracy", "mistake", "blunder", "mate"].includes(key);
+      const estimated = items.some(move => move.source?.toLowerCase().includes("estimate"));
+      row.querySelector(".label").textContent = (estimated ? "~ " : "") + title;
+    }
     elements.opening.textContent = report.opening?.name || "Lichess analysis";
     for (const side of ["white", "black"]) {
       const stats = report[side];
@@ -497,7 +517,7 @@ window.__C2L.panel = (() => {
         const count = matchingMoves(side, key).length;
         const button = elements[side + "-" + key];
         button.dataset.action = "tally";
-        button.textContent = String(stats?.[key] ?? count);
+        button.textContent = String(count);
         button.disabled = count === 0;
         button.title = username + " · " + title + " (" + button.textContent + ")";
         button.setAttribute("aria-label", button.title);
@@ -513,14 +533,22 @@ window.__C2L.panel = (() => {
     renderKeyMoves(context.playerColor || "all");
     const current = review.currentPly();
     selectMove(current && current <= report.evals.length ? current : 1, !current);
+    stopFollowing?.();
+    const path = location.pathname;
+    stopFollowing = review.followReplay(ply => {
+      if (!jumping && host?.isConnected && !elements.report.hidden && path === location.pathname &&
+          ply !== context.ply && ply <= reportData.evals.length) selectMove(ply, false);
+    }, () => context.ply);
   }
 
   function matchingMoves(filter, category) {
-    return reportData.keyMistakes.filter(move => {
+    return reportData.classified.filter(move => {
       const side = move.ply % 2 ? "white" : "black";
       if (filter !== "all" && filter !== side) return false;
-      if (category === "miss") return missedMate(reportData, move.ply);
-      return !category || move.severity === categories[category];
+      if (category === "mate") return missedMate(reportData, move.ply);
+      if (!category) return ["Inaccuracy", "Mistake", "Miss", "Missed mate", "Blunder"].includes(move.severity)
+        || missedMate(reportData, move.ply);
+      return move.severity === categories[category];
     });
   }
 
@@ -552,7 +580,7 @@ window.__C2L.panel = (() => {
       const move = document.createElement("strong");
       move.textContent = label;
       const detail = document.createElement("small");
-      detail.textContent = mistake.severity + (mistake.severity !== "Missed mate" && missedMate(report, mistake.ply) ? " · Missed mate" : "");
+      detail.textContent = mistake.severity + (mistake.source ? " · " + mistake.source : "") + (mistake.severity !== "Missed mate" && missedMate(report, mistake.ply) ? " · Missed mate" : "");
       info.append(move);
       if (filter === "all") {
         const owner = document.createElement("span");
@@ -595,6 +623,7 @@ window.__C2L.panel = (() => {
     showReport(report) {
       renderReport(report);
     },
+    setGamePgn(pgn) { context.pgn = pgn; },
     setLichessUrl(url) {
       context.lichessUrl = url;
       if (elements) elements.open.hidden = !url;

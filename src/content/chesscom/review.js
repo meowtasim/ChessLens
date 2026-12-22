@@ -68,8 +68,92 @@ window.__C2L.review = (() => {
   }
 
   function selectedPly(nodes) {
-    return nodes.findIndex(node => node.matches(".selected, .active, .highlight, [aria-current=true]") ||
-      node.querySelector(".selected, .active, [aria-current=true]")) + 1;
+    const selected = ".selected, .active, .highlight, .is-selected, [aria-selected=true], [data-selected=true], [aria-current=step], [aria-current=true]";
+    const index = nodes.findIndex(node => node.matches(selected) || node.querySelector(selected));
+    if (index < 0) return 0;
+    const value = nodes[index].dataset.ply;
+    return value == null ? index + 1 : Number(value) + (nodes[0].dataset.ply === "0" ? 1 : 0);
+  }
+
+  // Page classifications are optional. Only use explicit, visible annotations
+  // on the matching main-line move, never inferred tactical labels.
+  const labels = ["Brilliant", "Great", "Tricky", "Book", "Best", "Excellent", "Good",
+    "Inaccuracy", "Mistake", "Miss", "Blunder"];
+
+  function annotation(node) {
+    if (!node) return null;
+    const icon = node.querySelector("[data-classification], [data-move-classification], [class*='analysis-'], [aria-label*='move' i]");
+    for (const element of [node, icon]) {
+      if (!element || !element.getClientRects().length) continue;
+      const explicit = element.dataset.classification || element.dataset.moveClassification ||
+        element.getAttribute("aria-label") || element.getAttribute("title") || "";
+      const value = explicit.trim().replace(/ move$/i, "").toLowerCase();
+      const match = labels.find(label => label.toLowerCase() === value ||
+        element.classList?.contains("analysis-" + label.toLowerCase()));
+      if (match) return match;
+    }
+    return null;
+  }
+
+  function classify(report, nodes = mainLine()) {
+    const judgments = new Map((report.keyMistakes || []).map(item => [item.ply, item]));
+    const moves = [];
+    report.evals.forEach((item, i) => {
+      const ply = i + 1;
+      const judgment = judgments.get(ply);
+      const node = moveNode(ply, nodes);
+      const san = node?.dataset.san;
+      const page = san && report.moves?.[i] && san !== report.moves[i] ? null : annotation(node);
+      if (page || judgment) {
+        moves.push({ ...judgment, ply, severity: page || judgment.severity,
+          source: page ? "Chess.com" : "Lichess" });
+        return;
+      }
+      const before = score(report.evals[i - 1]);
+      const after = score(item);
+      if (after === null) return;
+      if (ply <= report.opening?.ply) {
+        moves.push({ ply, severity: "Book", source: "Opening estimate" });
+      } else if (before !== null && !Number.isFinite(item.mate) && !Number.isFinite(report.evals[i - 1]?.mate)) {
+        const loss = (before - after) * (ply % 2 ? 1 : -1);
+        if (loss <= 35) moves.push({ ply, severity: loss <= 10 ? "Excellent" : "Good", source: "Estimate" });
+      }
+    });
+    return moves;
+  }
+
+  function followReplay(onMove, currentPly) {
+    let timer;
+    let fallback = null;
+    const onKey = event => {
+      if (event.defaultPrevented || event.altKey || event.ctrlKey || event.metaKey || event.shiftKey ||
+          event.target?.closest?.("input, textarea, select, [contenteditable], #c2l-review-panel") ||
+          !["ArrowLeft", "ArrowRight"].includes(event.key)) return;
+      // Let the site handle the key. Use relative movement only when it has
+      // no selected-row marker, and never click the board a second time.
+      fallback = (fallback ?? currentPly()) + (event.key === "ArrowRight" ? 1 : -1);
+      refresh();
+    };
+    const refresh = () => {
+      clearTimeout(timer);
+      timer = setTimeout(() => {
+        const ply = selectedPly(mainLine()) || fallback;
+        fallback = null;
+        if (ply) onMove(ply);
+      }, 45);
+    };
+    const observer = new MutationObserver(records => {
+      if (records.some(record => record.type === "childList" ||
+          record.target.closest("[data-ply], [data-node], .main-line, .move-list, .main-line-row"))) refresh();
+    });
+    observer.observe(document.body, { subtree: true, childList: true, attributes: true,
+      attributeFilter: ["aria-current", "aria-selected", "class", "data-selected"] });
+    document.addEventListener("keydown", onKey, true);
+    return () => {
+      observer.disconnect();
+      clearTimeout(timer);
+      document.removeEventListener("keydown", onKey, true);
+    };
   }
 
   function control(direction) {
@@ -210,6 +294,31 @@ window.__C2L.review = (() => {
     if (!rect.width || !rect.height) return false;
     const flipped = board.matches(".flipped, [orientation=black], [flipped=true]") ||
       Boolean(board.closest(".board.flipped"));
+    if (square) {
+      const [cx, cy] = squareCenter(square, flipped);
+      // Only trust native last-move highlights when they include this destination.
+      const highlights = [...(board.querySelectorAll?.(".highlight[class*='square-']") || [])]
+        .map(node => String(node.className).match(/square-([1-8])([1-8])/))
+        .filter(Boolean)
+        .map(match => String.fromCharCode(96 + Number(match[1])) + match[2]);
+      if (highlights.length === 2 && highlights.includes(square)) {
+        const origin = highlights.find(value => value !== square);
+        if (origin) {
+          const [x, y] = squareCenter(origin, flipped);
+          const start = document.createElementNS("http://www.w3.org/2000/svg", "rect");
+          for (const [key, value] of Object.entries({
+            x: x - .5, y: y - .5, width: 1, height: 1, fill: color, "fill-opacity": .18
+          })) start.setAttribute(key, value);
+          svg.append(start);
+        }
+      }
+      const frame = document.createElementNS("http://www.w3.org/2000/svg", "rect");
+      for (const [key, value] of Object.entries({
+        x: cx - .47, y: cy - .47, width: .94, height: .94, rx: .09,
+        fill: color, "fill-opacity": .2, stroke: color, "stroke-width": .055
+      })) frame.setAttribute(key, value);
+      svg.append(frame);
+    }
     drawArrow(svg, best, flipped);
     if (square && symbol) {
       const [file, rank] = squareCenter(square, flipped);
@@ -220,6 +329,8 @@ window.__C2L.review = (() => {
       circle.setAttribute("cy", y);
       circle.setAttribute("r", ".215");
       circle.setAttribute("fill", color);
+      circle.setAttribute("stroke", "#fff");
+      circle.setAttribute("stroke-width", ".025");
       const text = document.createElementNS("http://www.w3.org/2000/svg", "text");
       text.setAttribute("x", x);
       text.setAttribute("y", y + .086);
@@ -275,5 +386,5 @@ window.__C2L.review = (() => {
     return Math.ceil(ply / 2) + (ply % 2 ? ". " : "… ") + (san || side);
   }
 
-  return { avatarUrl, drawOverlay, destination, squareCenter, score, evaluation, phaseScores, moveLabel, navigate, jump, player, currentPly: () => selectedPly(mainLine()) };
+  return { mainLine, classify, followReplay, avatarUrl, drawOverlay, destination, squareCenter, score, evaluation, phaseScores, moveLabel, navigate, jump, player, currentPly: () => selectedPly(mainLine()) };
 })();

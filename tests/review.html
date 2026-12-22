@@ -59,6 +59,9 @@
   moves.forEach((san,i) => {
     const node = document.createElement("button");
     node.dataset.ply = i+1;
+    node.dataset.san = san;
+    const tags = { 6: "Great", 9: "Best", 11: "Brilliant", 17: "Tricky", 23: "Miss" };
+    if (tags[i+1]) node.dataset.classification = tags[i+1];
     node.textContent = (i % 2 ? "" : (i/2+1) + ". ") + san;
     node.onclick = () => {
       render(i+1);
@@ -69,7 +72,7 @@
   const panel = window.__C2L.panel;
   panel.mount({ playerColor: "white", pgn: '[White "KnightOwl"]\n[Black "RookRunner"]' }, {});
   panel.showReport({
-    opening: {name: "Ruy Lopez · Closed Variation"},
+    opening: {ply: 4, name: "Ruy Lopez · Closed Variation"},
     white: {accuracy: 79, acpl: 62},
     black: {accuracy: 86.4, acpl: 39},
     division: {middle: 9, end: 19},

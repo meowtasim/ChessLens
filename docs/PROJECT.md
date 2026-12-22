@@ -1,6 +1,6 @@
 # Chess Game Review Free project guide
 
-Last reviewed 16 December 2026 · Extension version 0.1.1
+Last reviewed 22 December 2026 · Extension version 0.2.0
 
 Use this file as the current feature and implementation reference. Update the relevant sections with changes to the interface, providers, permissions, storage or tests. Keep [README](../README.md) and the [store draft](CHROME_WEB_STORE.md) aligned with user-visible changes.
 
@@ -12,12 +12,18 @@ The extension connects a completed Chess.com game to Lichess computer analysis. 
 
 1. Connect a Lichess account in the toolbar popup. Open a completed game and choose **Analyze with Lichess**. Cached reports can display automatically.
 2. Compare White on the left and Black on the right. Player cards use PGN names or page labels and reuse available Chess.com avatar images. Missing or failed photos can trigger a public profile lookup by username. Images from images.chesscomfiles.com are supported. Initials and side names are fallbacks.
-3. Select a nonzero count to jump to the matching player and category in Key moves. Select a player name or All to clear the category. Read the comparison rows from left to right as classification, White count, symbol, Black count. A zero is a count. A dash represents unavailable data.
+3. Select a nonzero count to jump to the first matching position and filter Key moves by player and category. Select a player name or All to clear the category. Read the comparison rows from left to right as classification, White count, symbol, Black count. A zero is a count. A dash represents unavailable data.
 4. Click the graph or use the previous and next buttons. Keyboard arrows work inside the panel. A vertical cursor identifies the current half-move. The graph shows a larger white area when White leads and a larger dark area when Black leads.
 5. The key-move filter starts with the player at the bottom of the board when the game was detected. Board orientation may differ from the signed-in account. Choose a username or **All** to see both players with names on each row. The filter only changes the list. Select a key-move row to jump to the move. Each row shows the classification symbol, notation, judgment and evaluation. The selected row is highlighted. The panel shows the engine comment and best move when supplied.
 6. Use **Open on Lichess** for the selected position. Collapse the panel to see more of the page or close it for this visit. Reload the page to restore a closed panel.
 
 ### Classifications and overlays
+
+On a matching main-line row the extension can reuse an explicit visible label, including Brilliant, Great, Tricky, Book, Best, Excellent, Good or Miss. These depend on the page exposing recognisable metadata. The extension does not request a separate Chess.com review. Otherwise the [Lichess export](https://raw.githubusercontent.com/lichess-org/api/master/doc/specs/schemas/GameMoveAnalysis.yaml) provides three judgments.
+
+For unclassified moves, the opening identification boundary supplies a Book estimate. For later moves with two numeric evaluations, the change in centipawns from the mover’s perspective supplies an Excellent estimate for losses up to 10 and Good for losses above 10 through 35. These are local heuristics. No tactical award or engine-best claim is inferred. Larger losses without an explicit judgment stay unclassified. The tilde marks categories containing estimates. The player tabs show mistakes by default. Clicking a positive count opens that category too.
+
+The review tracks the selected main-line move and uses left/right keyboard steps as a fallback. A tinted outline marks the played square. A lighter tint marks the source when the board exposes two matching last-move highlights.
 
 | Label | Symbol | Meaning |
 | --- | --- | --- |
@@ -26,7 +32,7 @@ The extension connects a completed Chess.com game to Lichess computer analysis. 
 | Blunder | Red ?? | Lichess blunder |
 | Missed mate | Coral × | A forced mate for the mover disappears from the next evaluation |
 
-Missed mate is a local estimate. It can overlap a Lichess judgment, so do not sum the four counts to infer the number of unique moves. The key-move list comes from Lichess judgments. A missed mate without a judgment gets a separate row. A move with both labels appears once in the full list.
+Missed mate is a local estimate. It can overlap a Lichess judgment, so do not sum overlapping counts to infer the number of unique moves. The default key-move list focuses on errors. A missed mate without a judgment gets a separate row. A move with both labels appears once in the full list.
 
 The selected move remains on the board. A badge sits at the top right of the played destination square. An optional pale green arrow shows the alternative the engine preferred **before** that move. Its starting square can now be empty. The extension never plays the alternative. The badge needs recognizable move notation and the arrow needs a valid engine move. Either can appear independently.
 
@@ -55,8 +61,8 @@ The SVG is a non-interactive overlay. Board coordinates account for orientation 
 
 ### Request lifecycle
 
-1. The observer checks supported live and daily game URLs. Ordinary game pages require a visible game-over marker or final result. An analysis route is accepted as a review context. The PGN result marker `*` alone does not establish completion.
-2. The extractor reads consecutive moves and normalizes piece symbols, castling and annotations. When extraction fails it can search the latest two public monthly archives for each detected player. This can happen during panel preparation.
+1. The observer checks supported live and daily game URLs. Ordinary game pages including `/game/<id>` require a visible game-over marker or final result. An analysis route is accepted as a review context. The PGN result marker `*` alone does not establish completion.
+2. The extractor reads consecutive moves and normalizes piece symbols, castling and annotations. When extraction fails it can search the latest two public monthly archives for each detected player. This runs when Analyze is selected.
 3. The worker checks for a cached report or existing session link before importing. It deduplicates concurrent imports by game ID. If Lichess rejects page-generated PGN, the observer retries once with a different archived PGN for the same game.
 4. A background Lichess tab opens with a marker. Its content script removes the marker and looks for the analysis button for up to six seconds. A session flag prevents repeated clicks. The worker checks the game export independently.
 5. Normal polling allows 16 attempts with 2.5 seconds between attempts. Network latency adds time. A browser alarm provides a follow-up check and handles rate limiting. Reports with evaluations but missing player summaries can still render.
@@ -85,6 +91,8 @@ Disconnect attempts token revocation before removing account data. Clearing anal
 Open [tests/panel.html](../tests/panel.html) locally to run Shadow DOM checks. Open [tests/review.html](../tests/review.html) for the sample board. From the repository root, run these scripts with a JavaScriptCore shell that supports `load`.
 
 ```sh
+jsc tests/finished-game.js
+jsc tests/replay.js
 jsc tests/import.js
 jsc tests/sync.js
 jsc tests/navigation.js

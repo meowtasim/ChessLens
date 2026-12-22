@@ -31,8 +31,8 @@ Check the staged diff for personal data, private game identifiers and credential
 
 ```sh
 mkdir -p dist
-COPYFILE_DISABLE=1 zip -X -r dist/chess-game-review-free-0.1.1.zip manifest.json icons src -x '*/.DS_Store' '*/._*'
-unzip -l dist/chess-game-review-free-0.1.1.zip
+COPYFILE_DISABLE=1 zip -X -r dist/chess-game-review-free-0.2.0.zip manifest.json icons src -x '*/.DS_Store' '*/._*'
+unzip -l dist/chess-game-review-free-0.2.0.zip
 ```
 
 Start with a fresh ZIP to avoid stale files. The manifest must be at the archive root. Keep tests, drafts and repository metadata out of the upload.

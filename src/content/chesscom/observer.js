@@ -3,8 +3,6 @@
   if (!c2l?.extractFinishedGame || !c2l?.panel) return;
 
   let processedGameId = null;
-  let scanInProgress = false;
-  let scanQueued = false;
   let lastPath = window.location.pathname;
   let requestId = 0;
   let reportTimer;
@@ -66,6 +64,7 @@
         throw new Error("The Chess.com game changed before analysis could start.");
       }
 
+      c2l.panel.setGamePgn?.(game.pgn);
       stage = "Starting Lichess analysis";
       c2l.panel.showMessage(stage + "…", { pending: true });
       const submit = (record) => sendMessage({
@@ -88,6 +87,7 @@
             archived.source !== "pubapi" || !archived.pgn || archived.pgn === game.pgn) {
           throw new Error("No alternative PGN found in recent games. Try again later or export the game manually.");
         }
+        c2l.panel.setGamePgn?.(archived.pgn);
         stage = "Importing the archived game";
         c2l.panel.showMessage(stage + "…", { pending: true });
         result = await submit(archived);
@@ -136,9 +136,6 @@
     );
 
     processedGameId = game.gameId;
-    if (game.status === "NO_PGN") {
-      c2l.panel.showMessage("This finished game could not be converted to PGN.", { error: true });
-    }
 
     const stillCurrent = () => request === requestId && lastPath === window.location.pathname;
     try {
@@ -152,58 +149,31 @@
     }
   }
 
-  async function scan() {
-    if (processedGameId && window.location.pathname === lastPath) return;
-    if (scanInProgress) {
-      scanQueued = true;
-      return;
-    }
-
-    scanInProgress = true;
-    const scanPath = window.location.pathname;
-    if (scanPath !== lastPath) {
-      lastPath = scanPath;
-      processedGameId = null;
-      requestId++;
-      c2l.panel.remove();
-    }
-
-    try {
-      const game = await c2l.extractFinishedGame();
-      if (scanPath !== window.location.pathname || !game) return;
-
-      if (game.status === "IN_PROGRESS") {
-        if (processedGameId) {
-          processedGameId = null;
-          c2l.panel.remove?.();
-        }
-        return;
-      }
-
-      if (game.gameId === processedGameId) return;
-
-      if (game.status === "READY" || game.status === "NO_PGN") {
-        await mountGame(game);
-      }
-    } catch (error) {
-      console.error("Could not inspect the current Chess.com game:", error);
-    } finally {
-      scanInProgress = false;
-      if (scanQueued) {
-        scanQueued = false;
-        scheduleScan();
-      }
-    }
-  }
-
   let scanTimer;
   function scheduleScan() {
-    clearTimeout(scanTimer);
-    scanTimer = setTimeout(scan, 300);
+    if (window.location.pathname !== lastPath) {
+      requestId++;
+      clearTimeout(reportTimer);
+      processedGameId = null;
+      c2l.panel.remove();
+      lastPath = window.location.pathname;
+    }
+    if (scanTimer || processedGameId) return;
+    // Throttle instead of resetting on every clock tick or animation.
+    scanTimer = setTimeout(() => {
+      scanTimer = null;
+      if (window.location.pathname !== lastPath) return scheduleScan();
+      const game = c2l.reviewContext();
+      if (game?.status !== "READY" || processedGameId) return;
+      return mountGame(game).catch(error => console.error("Could not mount game review", error));
+    }, 150);
   }
 
   const pageObserver = new MutationObserver(scheduleScan);
-  if (document.body) pageObserver.observe(document.body, { childList: true, subtree: true });
+  if (document.body) pageObserver.observe(document.body, {
+    childList: true, subtree: true, characterData: true,
+    attributes: true, attributeFilter: ["hidden", "aria-hidden", "class"]
+  });
   window.addEventListener("popstate", scheduleScan);
   window.addEventListener("hashchange", scheduleScan);
   window.setInterval(() => {

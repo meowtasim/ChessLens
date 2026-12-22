@@ -1,5 +1,5 @@
 CHESS GAME REVIEW FREE — PRIVACY PRACTICES
-Version 0.1.1
+Version 0.2.0
 
 Upload the new package to the existing store item first. Copy each paragraph below into its matching field.
 
@@ -25,7 +25,7 @@ Local extension storage keeps the Lichess access token, username, connection tim
 
 TABS
 
-Version 0.1.1 removes this permission. If this field is still required, verify that the dashboard is showing the new package and reload the Privacy practices tab.
+This version does not request this permission. If this field is still required, verify that the dashboard is showing the new package and reload the Privacy practices tab.
 
 REMOTE CODE
 
