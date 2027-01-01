@@ -127,6 +127,14 @@
   const role = name => root.querySelector(`[data-role="${name}"]`);
   if (mode === "moves" || flip) action("details").click();
   if (mode === "moves") action("filter-all").click();
+  if (mode === "narrow") {
+    const fits = () => role("body").scrollWidth <= role("body").clientWidth &&
+      role("panel").getBoundingClientRect().right <= innerWidth;
+    role("white-name").textContent = "AnExceptionallyLongPlayerName";
+    const summaryFits = fits();
+    action("details").click();
+    document.title = summaryFits && fits() ? "Narrow layout passed" : "Layout overflow";
+  }
   if (mode === "test") {
     const wait = () => new Promise(resolve => setTimeout(resolve, 220));
     const check = (value, message) => { if (!value) throw Error(message); };

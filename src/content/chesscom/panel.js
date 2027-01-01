@@ -69,14 +69,14 @@ window.__C2L.panel = (() => {
         .phase { background: linear-gradient(90deg,#9bcd5e30 var(--value,0%),#ffffff07 0); border-radius: 5px; font-size: 13px; padding: 3px; }
         .opening { margin: 0 0 12px; text-align: center; font-size: 12px; color: #b7d990; }
         .graph { width: 100%; height: auto; aspect-ratio: 5.6; display: block; background: #4b4847; border-radius: 8px; cursor: crosshair; }
-        .section-title { display: flex; justify-content: space-between; align-items: center; margin: 15px 0 7px; font-size: 14px; }
+        .section-title { display: flex; justify-content: space-between; align-items: center; margin: 8px 0 7px; font-size: 14px; }
         .moves { display: grid; grid-template-columns: 44px 1fr 44px; gap: 8px; align-items: center; text-align: center; margin-top: 9px; }
         .moves button { font-size: 24px; line-height: 1; }
         .moves strong { font-size: 17px; }
         .note { margin: 8px 0; font-size: 13px; }
         .note.blunder, .jump.blunder, .jump.miss { color: #ff8275; }
         .mistakes { display: grid; gap: 6px; padding: 0; margin: 0; list-style: none; }
-        .jump { width: 100%; display: grid; grid-template-columns: 23px minmax(0, 1fr) auto 14px; align-items: center; gap: 9px; text-align: left; font-size: 14px; padding: 10px; background: #ffffff09; }
+        .jump { width: 100%; display: grid; grid-template-columns: 23px minmax(0, 1fr) auto 14px; align-items: center; gap: 9px; text-align: left; font-size: 14px; padding: 6px 10px; background: #ffffff09; }
         .jump strong { color: #f3f1ea; }
         .jump small { display: block; font-weight: 500; font-size: 11px; }
         .jump .value { font-size: 13px; color: #dfdcd7; }

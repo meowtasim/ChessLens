@@ -17,6 +17,9 @@ grep -q 'checks passed' "$profile/checks.html"
 render --dump-dom "file://$PWD/tests/review.html?view=test" > "$profile/replay.html"
 grep '<title>' "$profile/replay.html"
 grep -q '<title>Replay checks passed</title>' "$profile/replay.html"
+render --window-size=560,860 --dump-dom "file://$PWD/tests/review.html?view=narrow" > "$profile/narrow.html"
+grep '<title>' "$profile/narrow.html"
+grep -q '<title>Narrow layout passed</title>' "$profile/narrow.html"
 for view in overview moves black; do
   render --screenshot="$dest/$view.png" "file://$PWD/tests/review.html?view=$view"
 done
