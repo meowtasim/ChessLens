@@ -14,6 +14,9 @@ render() {
 render --dump-dom "file://$PWD/tests/panel.html" > "$profile/checks.html"
 grep 'id="result"' "$profile/checks.html"
 grep -q 'checks passed' "$profile/checks.html"
+render --dump-dom "file://$PWD/tests/review.html?view=test" > "$profile/replay.html"
+grep '<title>' "$profile/replay.html"
+grep -q '<title>Replay checks passed</title>' "$profile/replay.html"
 for view in overview moves black; do
   render --screenshot="$dest/$view.png" "file://$PWD/tests/review.html?view=$view"
 done

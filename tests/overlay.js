@@ -23,7 +23,7 @@ function check(value, name) {
 }
 for (const [move, ply, expected] of [
   ["1… e5", 2, "e5"], ["Nxf6+", 7, "f6"], ["exd8=Q#", 43, "d8"],
-  ["O-O", 9, "g1"], ["0-0-0+", 18, "c8"], ["Black", 4, undefined]
+  ["8… O-O", 16, "g8"], ["12. O-O-O+", 23, "c1"], ["O-O", 9, "g1"], ["0-0-0+", 18, "c8"], ["Black", 4, undefined]
 ]) check(review.destination(move, ply) === expected, move);
 const mark = { best: "c7c5", square: "e5", symbol: "??", color: "#ff6262" };
 review.drawOverlay(svg, board, mark);

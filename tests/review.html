@@ -119,10 +119,45 @@
     evals: [35,50,28,140,100,121,-100,-80,-150,21,1,80,-90,20,15,200,130,170,-310,-245,-300,-120,-190,15].map(value=>({eval:value})),
     keyMistakes: [
       {ply:4,best:"g8f6",severity:"Inaccuracy"}, {ply:7,best:"b5c6",severity:"Mistake"},
-      {ply:16,best:"c8g4",severity:"Mistake"}, {ply:19,best:"b1d2",severity:"Blunder"},
+      {ply:16,best:"c8g4",severity:"Mistake"}, {ply:19,best:"a2a4",severity:"Blunder"},
       {ply:22,best:"b5c4",severity:"Inaccuracy"}
     ]
   });
-  if (mode === "moves" || flip) root.querySelector('[data-action="details"]').click();
+  const action = name => root.querySelector(`[data-action="${name}"]`);
+  const role = name => root.querySelector(`[data-role="${name}"]`);
+  if (mode === "moves" || flip) action("details").click();
+  if (mode === "moves") action("filter-all").click();
+  if (mode === "test") {
+    const wait = () => new Promise(resolve => setTimeout(resolve, 220));
+    const check = (value, message) => { if (!value) throw Error(message); };
+    (async () => {
+      const arrow = role("arrow");
+      const visible = () => arrow.style.display === "block";
+      check(visible(), "initial annotation");
+      role("black-mistake").click();
+      await wait();
+      check(board.querySelector(".bk.square-78") && visible(), "jump to castled king");
+      check(role("move").textContent === "8… O-O", "black turn");
+      check(arrow.querySelector("circle"), "castling annotation");
+      const modal = document.createElement("div");
+      modal.className = "board-modal-container";
+      modal.style.cssText = "position:fixed;inset:20%;background:white";
+      document.body.append(modal);
+      await wait();
+      check(!visible(), "hide existing arrows on new dialog");
+      role("white-blunder").click();
+      await wait();
+      check(!visible() && board.querySelector(".bk.square-78"), "block jumps through dialog");
+      modal.remove();
+      role("white-blunder").click();
+      await wait();
+      check(board.querySelector(".wp.square-44") && visible(), "jump to white blunder");
+      action("filter-white").click();
+      action("earlier").click();
+      await wait();
+      check(board.querySelector(".wb.square-14") && visible(), "jump to earlier white mistake");
+      document.title = "Replay checks passed";
+    })().catch(error => { document.title = "Failed " + error.message; });
+  }
 </script>
 </html>

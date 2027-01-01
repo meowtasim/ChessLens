@@ -196,6 +196,10 @@ window.__C2L.review = (() => {
       button.getClientRects().length && !button.disabled && button.getAttribute("aria-disabled") !== "true");
   }
 
+  function moveTarget(node) {
+    return node.querySelector(".node, .move-text-component, .move-text, [data-san]") || node;
+  }
+
   function navigate(report, ply, previous) {
     const nodes = mainLine();
     const current = selectedPly(nodes);
@@ -223,8 +227,7 @@ window.__C2L.review = (() => {
     const expected = report.moves?.[ply - 1];
     const actual = node.dataset.san || node.querySelector("[data-san]")?.dataset.san;
     if (expected && actual && expected.replace(/[+#]$/, "") !== actual.replace(/[+#]$/, "")) return false;
-    const target = node.querySelector(".node, .move-text-component, .move-text, [data-san]") || node;
-    target.click();
+    moveTarget(node).click();
     return true;
   }
 
@@ -275,8 +278,21 @@ window.__C2L.review = (() => {
       if (await waitForMove(report, ply, before, active)) return true;
       if (!active() || obscured()) return false;
       // Never step from an uncertain position after a partial update.
-      const now = boardState();
-      if (now.signature !== before.signature || now.selected !== before.selected) return false;
+      const unchanged = () => {
+        const now = boardState();
+        return now.signature === before.signature && now.selected === before.selected;
+      };
+      if (!unchanged()) return false;
+      // Some move lists act on a press, ignoring click(). Only retry the
+      // requested absolute move, never a relative step that might fire twice.
+      const row = moveNode(ply);
+      if (row?.isConnected) {
+        const label = moveTarget(row);
+        label.dispatchEvent(new MouseEvent("mousedown", { bubbles: true, buttons: 1 }));
+        label.dispatchEvent(new MouseEvent("mouseup", { bubbles: true }));
+        if (await waitForMove(report, ply, before, active)) return true;
+        if (!active() || obscured() || !unchanged()) return false;
+      }
     }
 
     let from = before.selected;
@@ -315,7 +331,7 @@ window.__C2L.review = (() => {
   }
 
   function destination(san, ply) {
-    const move = (san || "").replace(/[+#!?]+$/, "").replaceAll("0", "O");
+    const move = (san || "").replace(/^\d+(?:\.+|…)\s*/, "").replace(/[+#!?]+$/, "").replaceAll("0", "O");
     if (/^O-O(-O)?$/.test(move)) {
       return (move === "O-O" ? "g" : "c") + (ply % 2 ? "1" : "8");
     }
@@ -333,8 +349,8 @@ window.__C2L.review = (() => {
     const path = document.createElementNS("http://www.w3.org/2000/svg", "path");
     path.setAttribute("transform", `translate(${x} ${y}) rotate(${angle})`);
     path.setAttribute("d", `M0 -.09 H${neck} V-.25 L${length} 0 L${neck} .25 V.09 H0 Z`);
-    path.setAttribute("fill", "#80dd72");
-    path.setAttribute("fill-opacity", ".56");
+    path.setAttribute("fill", "#53c459");
+    path.setAttribute("fill-opacity", ".77");
     svg.append(path);
   }
 

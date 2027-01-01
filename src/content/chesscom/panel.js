@@ -68,12 +68,13 @@ window.__C2L.panel = (() => {
         .compare .phase-title { grid-column: 1 / -1; font-size: 11px; text-transform: uppercase; letter-spacing: 1px; color: #b9b5ac; }
         .phase { background: linear-gradient(90deg,#9bcd5e30 var(--value,0%),#ffffff07 0); border-radius: 5px; font-size: 13px; padding: 3px; }
         .opening { margin: 0 0 12px; text-align: center; font-size: 12px; color: #b7d990; }
-        .graph { width: 100%; height: auto; aspect-ratio: 4.7; display: block; background: #4b4847; border-radius: 8px; cursor: crosshair; }
+        .graph { width: 100%; height: auto; aspect-ratio: 5.6; display: block; background: #4b4847; border-radius: 8px; cursor: crosshair; }
         .section-title { display: flex; justify-content: space-between; align-items: center; margin: 15px 0 7px; font-size: 14px; }
         .moves { display: grid; grid-template-columns: 44px 1fr 44px; gap: 8px; align-items: center; text-align: center; margin-top: 9px; }
         .moves button { font-size: 24px; line-height: 1; }
         .moves strong { font-size: 17px; }
         .note { margin: 8px 0; font-size: 13px; }
+        .note.blunder, .jump.blunder, .jump.miss { color: #ff8275; }
         .mistakes { display: grid; gap: 6px; padding: 0; margin: 0; list-style: none; }
         .jump { width: 100%; display: grid; grid-template-columns: 23px minmax(0, 1fr) auto 14px; align-items: center; gap: 9px; text-align: left; font-size: 14px; padding: 10px; background: #ffffff09; }
         .jump strong { color: #f3f1ea; }
@@ -81,8 +82,9 @@ window.__C2L.panel = (() => {
         .jump .value { font-size: 13px; color: #dfdcd7; }
         .jump::after { content: "›"; color: #a49f97; font-size: 20px; text-align: center; }
         .jump[aria-current=true] { background: #ffffff12; }
-        .breakdown { padding: 6px 0; margin: 4px 0 10px; border-block: 1px solid #ffffff20; }
+        .breakdown { padding: 6px 0; margin: 4px 0 8px; border-block: 1px solid #ffffff20; }
         .players, .tally, .compare { display: grid; grid-template-columns: minmax(0,1fr) minmax(112px,38%) minmax(0,1fr); align-items: center; justify-items: center; }
+        .sources { text-align: center; margin: 8px 0 0; }
         .compare .phase { width: 90%; }
         .players .side { display: flex; align-items: center; gap: 5px; font-size: 12px; font-weight: 650; }
         .side::before { content: ""; width: 10px; height: 10px; background: #faf9f6; border-radius: 50%; border: 1px solid #bbb6ae; }
@@ -104,7 +106,7 @@ window.__C2L.panel = (() => {
           .filters button { padding-inline: 4px; }
           .score { font-size: 16px; }
         }
-        .tally { position: relative; min-height: 32px; }
+        .tally { position: relative; min-height: 30px; }
         .label { display: flex; gap: 6px; align-items: center; justify-content: center; font-size: 13px; font-weight: 700; color: #fff; letter-spacing: -.3px; }
         .tally button { background: transparent; padding: 0; width: 46px; line-height: 30px; font-size: 17px; font-weight: 850; }
         .tally button:disabled { opacity: 1; color: #928f88; }
@@ -176,12 +178,12 @@ window.__C2L.panel = (() => {
                 </div>`;
               }).join("")}
             </div>
-            <div class="compare">
+            <div class="compare" data-role="phases">
               <small class="phase-title" title="Mean move accuracy from consecutive evaluations, grouped by Lichess phase boundaries">Phase accuracy · estimated</small>
               ${["Opening","Middlegame","Endgame"].map((label,i) =>
-                `<span class="phase" data-role="white-${i}"></span><small>${label}</small><span class="phase" data-role="black-${i}"></span>`).join("")}
+                `<span class="phase" data-role="white-${i}"></span><small data-role="phase-${i}">${label}</small><span class="phase" data-role="black-${i}"></span>`).join("")}
             </div>
-            <p class="muted" data-role="sources"></p>
+            <p class="muted sources" data-role="sources"></p>
             </div>
             <div data-role="movesView" hidden>
             <div class="tools" data-role="tools">
@@ -415,7 +417,8 @@ window.__C2L.panel = (() => {
     const position = review.boardState().signature;
     const redraw = () => {
       if (id !== navigationId) return;
-      if (!board.isConnected || review.obscured(board) || review.boardState().signature !== position || !review.drawOverlay(elements.arrow, board, annotation)) hideOverlay();
+      if (!board.isConnected || review.obscured(board) || review.boardState().signature !== position ||
+          !review.drawOverlay(elements.arrow, board, annotation)) hideOverlay();
     };
     if (!review.drawOverlay(elements.arrow, board, annotation)) return;
     const resize = new ResizeObserver(redraw);
@@ -494,8 +497,16 @@ window.__C2L.panel = (() => {
     const finish = moved => {
       if (!active()) return;
       jumping = false;
-      context.confirmedPly = moved ? ply : null;
       const covered = review.obscured();
+      if (!moved && sync && previous && previous !== ply && review.confirmed(reportData, previous)) {
+        selectMove(previous, false);
+        elements.progress.textContent += covered ? " · Close the board dialog and retry" : " · Move unavailable";
+        return;
+      }
+      context.confirmedPly = moved ? ply : null;
+      if (!moved) {
+        for (const row of elements.mistakes.querySelectorAll("button")) row.setAttribute("aria-current", "false");
+      }
       elements.progress.textContent = progress + (covered ? " · Close the board dialog and retry" :
         moved ? "" : " · Board out of sync");
       if (moved && !covered) showOverlay(highlight, id);
@@ -608,6 +619,14 @@ window.__C2L.panel = (() => {
       });
     }
 
+    let hasPhase = false;
+    for (let i = 0; i < 3; i++) {
+      const cells = [elements["white-" + i], elements["black-" + i]];
+      const empty = cells.every(cell => cell.textContent === "—");
+      for (const cell of [...cells, elements["phase-" + i]]) cell.hidden = empty;
+      if (!empty) hasPhase = true;
+    }
+    elements.phases.hidden = !hasPhase;
     view(false);
     buildGraph(report);
     renderKeyMoves(context.playerColor || "all");
