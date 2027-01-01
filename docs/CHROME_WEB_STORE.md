@@ -18,7 +18,7 @@ Compare both players’ accuracy and see how many inaccuracies, mistakes and blu
 
 ### Review a move in context
 
-Filter by username to focus on one player, or choose All to compare both sides. Select a key move to return to the played position. A colored badge marks the destination square. When Lichess provides an alternative, a translucent green arrow shows what you could have played instead. Step through the game with the panel controls or open the selected position on Lichess.
+In Overview, White stays on the left and Black stays on the right. Choose any nonzero count to see that player’s moves in the category. Use the up and down buttons in Key moves to jump between them, or choose All to compare both sides. Select a key move to return to the played position. A colored badge marks the destination square. When Lichess provides an alternative, a translucent green arrow shows what you could have played instead. Step through the game with the panel controls or open the selected position on Lichess.
 
 ### Get started
 

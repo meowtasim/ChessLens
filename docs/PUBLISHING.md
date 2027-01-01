@@ -1,6 +1,8 @@
 # Publishing checklist
 
-Use the [1280 × 800 screenshot](assets/store-screenshot-1280x800.jpg) for the listing. Keep the screenshot separate from the extension ZIP.
+Use [Overview](../ingame-screenshot.png), [Key moves](assets/key-moves.png) and [Black’s view](assets/black-review.png) for the store listing. These 1280 × 800 images show the actual extension panel with a sample board and illustrative analysis. Keep them outside the extension ZIP.
+
+Run `bash tests/screenshots.sh` to check the panel and regenerate all three images in `dist/screenshots`. Set `CHROME_BIN` to the Chrome or Brave executable if your browser command differs from `google-chrome`.
 
 ## 1. Verify the candidate
 

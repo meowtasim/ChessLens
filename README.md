@@ -12,7 +12,12 @@ Review a finished Chess.com game on the same board with Lichess analysis. Find t
 
 1. Finish a game on Chess.com and stay on the board. The review panel appears when it detects the result, including on `/game/<id>`.
 2. Choose **Analyze with Lichess**. If prompted, sign in and select Analyze again. Keep the Lichess tab open while the report loads.
-3. Click a player’s mistake count to jump to the first matching move. Use **←** and **→** to step through the game and follow the evaluation graph.
+3. In **Overview**, White is always on the left and Black on the right. Select a count under either name to open **Key moves** at the first matching move.
+4. Use **↑** and **↓** in Key moves to skip between the filtered moves. Use **←** and **→** to step through every move. Close any dialog covering the board before replaying.
+
+[See both players’ key moves](docs/assets/key-moves.png) · [See the board from Black’s side](docs/assets/black-review.png)
+
+Screenshots show the extension with an illustrative sample game.
 
 **Missing or closed panel?** Click the extension icon and choose **Show game review**. If the page has no visible result, this checks the recent public Chess.com archives. New games can take time to appear there. Reload existing Chess.com tabs after installing an update.
 

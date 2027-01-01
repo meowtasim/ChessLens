@@ -19,8 +19,3 @@ jobs:
           name: review-screenshots
           path: dist/screenshots/*.png
           if-no-files-found: error
-      - name: Export sample images for preview
-        run: |
-          for view in overview moves black; do
-            base64 -w 4096 "dist/screenshots/$view.png" | sed "s/^/PREVIEW-$view /"
-          done

@@ -1,6 +1,6 @@
 # Chess Game Review Free project guide
 
-Last reviewed 29 December 2026 · Extension version 0.3.1
+Extension version 0.3.1
 
 Use this file as the current feature and implementation reference. Update the relevant sections with changes to the interface, providers, permissions, storage or tests. Keep [README](../README.md) and the [store draft](CHROME_WEB_STORE.md) aligned with user-visible changes.
 
@@ -12,8 +12,8 @@ The extension connects a completed Chess.com game to Lichess computer analysis. 
 
 1. Connect a Lichess account in the toolbar popup. Open a completed game and choose **Analyze with Lichess**. Cached reports can display automatically.
 2. Compare White on the left and Black on the right. Player cards use PGN names or page labels and reuse available Chess.com avatar images. Missing or failed photos can trigger a public profile lookup by username. Images from images.chesscomfiles.com are supported. Initials and side names are fallbacks.
-3. Select a nonzero count to jump to the first matching position and filter Key moves by player and category. Select a player name or All to clear the category. Read the comparison rows from left to right as classification, White count, symbol, Black count. A zero is a count. A dash represents unavailable data.
-4. Click the graph or use the previous and next buttons. Keyboard arrows work inside the panel. A vertical cursor identifies the current half-move. The graph shows a larger white area when White leads and a larger dark area when Black leads.
+3. Select a nonzero count to jump to the first matching position and filter Key moves by player and category. Select a player name or All to clear the category. Each row shows White’s count, the classification and Black’s count. The color columns stay fixed even on a flipped board. A zero is a count. A dash represents unavailable data.
+4. Select **Key moves** or click the graph. The up and down buttons jump between moves in the filtered list. The left and right buttons step one half-move. Keyboard arrows work inside the panel. A vertical cursor identifies the current half-move. The graph shows a larger white area when White leads and a larger dark area when Black leads.
 5. The key-move filter starts with the player at the bottom of the board when the game was detected. Board orientation may differ from the signed-in account. Choose a username or **All** to see both players with names on each row. The filter only changes the list. Select a key-move row to jump to the move. Each row shows the classification symbol, notation, judgment and evaluation. The selected row is highlighted. The panel shows the engine comment and best move when supplied.
 6. Use **Open on Lichess** for the selected position. Collapse the panel to see more of the page or close it for this visit. Choose **Show game review** in the toolbar popup to restore a closed panel. **Download PGN** saves the game without importing it.
 
@@ -92,6 +92,7 @@ Open [tests/panel.html](../tests/panel.html) locally to run Shadow DOM checks. O
 
 ```sh
 jsc tests/finished-game.js
+jsc tests/players.js
 jsc tests/replay.js
 jsc tests/oauth.js
 jsc tests/import.js
@@ -104,7 +105,7 @@ These checks simulate page and browser APIs. Before publishing, test a fresh unp
 
 ### Troubleshooting
 
-- **Board unavailable** — open the finished game’s analysis page and expand the main move list. Layout changes or an unrecognized variation can prevent synchronization.
+- **Board out of sync** — close any dialog, expand the move list and select the move again. The extension checks the selected row and available piece locations before drawing. Layout changes or an unrecognized variation can prevent synchronization.
 - **No arrow** — check whether the selected judgment includes a recommendation. A cached report may need a connected account to refresh. The browser must expose a visible board.
 - **No report** — inspect the Lichess tab for computer analysis availability. Retry from the panel after analysis completes. A rate limit may delay the result.
 - **Changes missing** — reload the unpacked extension and refresh the game tabs. Inspect the extension worker for request errors and the game tab for panel errors.

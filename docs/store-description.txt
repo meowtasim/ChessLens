@@ -9,7 +9,9 @@ What's included?
 • Best-move arrows directly on the board.
 • Interactive evaluation graph.
 • Estimated opening, middlegame and endgame accuracy.
-• Move-by-move navigation and clickable mistakes.
+• Separate Overview and Key moves tabs.
+• Consistent White and Black columns, even on a flipped board.
+• Clickable mistake counts and buttons to jump between filtered moves.
 
 Stay on the board after your game ends. Choose Analyze with Lichess and sign in if prompted. If you closed the panel, select Show game review from the extension icon.
 
