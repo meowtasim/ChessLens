@@ -42,6 +42,17 @@
     panel.showReport(report);
     check(action("filter-black").getAttribute("aria-pressed") === "true" &&
       role("mistakes").childElementCount === 1, "bottom player only by default");
+    check(!role("overview").hidden && role("movesView").hidden, "overview opens first");
+    for (const side of ["white", "black"]) {
+      const center = key => {
+        const rect = role(side + "-" + key).getBoundingClientRect();
+        return rect.left + rect.width / 2;
+      };
+      check(["accuracy", "mistake", "0"].every(key => Math.abs(center("name") - center(key)) < 1),
+        side + " counts and phase scores align with username");
+    }
+    action("details").click();
+    check(role("overview").hidden && !role("movesView").hidden, "key moves tab");
     action("filter-all").click();
     check(role("mistakes").childElementCount === 2, "all players");
     action("filter-white").click();
@@ -88,6 +99,10 @@
     check(role("mistakes").childElementCount === 1 && role("key-title").textContent.includes("Missed mate"), "missed mate tally");
     action("filter-white").click();
     check(role("mistakes").childElementCount === 2, "player filter clears category");
+    action("later").click();
+    check(role("graph").getAttribute("aria-valuenow") === "5" && action("later").disabled, "next filtered mistake");
+    action("earlier").click();
+    check(role("graph").getAttribute("aria-valuenow") === "3" && action("earlier").disabled, "previous filtered mistake");
     check(role("black-blunder").disabled, "empty counts disabled");
     action("collapse").click();
     check(action("collapse").getAttribute("aria-expanded") === "false", "collapse");

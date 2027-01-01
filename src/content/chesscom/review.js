@@ -38,6 +38,32 @@ window.__C2L.review = (() => {
       : null);
   }
 
+  function boardElement() {
+    return document.querySelector?.("wc-chess-board, chess-board") || document.querySelector?.(".board");
+  }
+
+  function flipped(board = boardElement()) {
+    return !!(board?.matches(".flipped, [orientation=black], [flipped=true], [flipped='']") ||
+      board?.closest(".board.flipped, .board-layout-board.flipped"));
+  }
+
+  function obscured(board = boardElement()) {
+    if (!board) return false;
+    const rect = board.getBoundingClientRect();
+    const dialogs = document.querySelectorAll([
+      "dialog[open]", "[role=dialog]", "[aria-modal=true]", ".board-modal-container",
+      ".game-over-modal-container", ".game-over-modal", "wc-game-over-modal", ".game-over-modal-component",
+      "[data-cy='game-over-modal']", "[data-test-element='game-over-modal']", ".modal-backdrop"
+    ].join(","));
+    return [...dialogs].some(dialog => {
+      if (dialog.closest("[hidden], [aria-hidden=true]") || !dialog.getClientRects().length ||
+          window.getComputedStyle(dialog).visibility === "hidden") return false;
+      const box = dialog.getBoundingClientRect();
+      return box.width && box.height && box.left < rect.right && box.right > rect.left &&
+        box.top < rect.bottom && box.bottom > rect.top;
+    });
+  }
+
   function mainLine() {
     const selectors = [
       ".main-line [data-node], [data-node].main-line, .main-line [data-ply], .main-line-row [data-node]",
@@ -161,6 +187,7 @@ window.__C2L.review = (() => {
     const action = { next: "forward", previous: "backward", last: "end", first: "start" }[direction];
     const selector = [
       `button[data-cy="${direction}-move"]`, `button[data-cy="move-${action}"]`,
+      `button[data-cy="game-controls-move-${action}"]`, `button[data-cy="move-${direction}"]`,
       `button[data-cy="game-controls-${direction}"]`, `button.game-controls-move-${action}`,
       `button[aria-label="${direction} move" i]`, `button[title="${direction} move" i]`,
       `button[aria-label="go to ${direction} move" i]`
@@ -203,29 +230,56 @@ window.__C2L.review = (() => {
 
   const settle = () => new Promise(resolve => setTimeout(resolve, 80));
 
-  // Prefer a direct jump. Some analysis layouts only expose step controls,
-  // and others render move labels that ignore synthetic clicks.
-  async function jump(report, ply, previous, active) {
-    const nodes = mainLine();
-    const current = selectedPly(nodes);
-    if (ply === 0) {
-      const start = control("first") || (current === 1 && control("previous"));
-      if (!start) return false;
-      start.click();
-      await settle();
-      return active() && !selectedPly(mainLine());
-    }
-    if (current === ply) return true;
-    const target = moveNode(ply, nodes);
-    if (target) {
-      if (!navigate(report, ply, previous)) return false;
+  // A DOM click alone cannot establish that the board has moved. Check the
+  // selected row against native piece locations whenever the board exposes them.
+  function boardState() {
+    const board = boardElement();
+    const pieces = [...(board?.querySelectorAll(".piece[class*='square-']") || [])]
+      .map(piece => {
+        const square = piece.className.match(/\bsquare-([1-8])([1-8])\b/);
+        const type = piece.className.match(/\b([wb][kqrbnp])\b/);
+        return square && type && type[1] + String.fromCharCode(96 + Number(square[1])) + square[2];
+      }).filter(Boolean).sort();
+    return { pieces, signature: pieces.join(" "), selected: selectedPly(mainLine()) };
+  }
+
+  function confirmed(report, ply, state = boardState(), before) {
+    if (state.selected && state.selected !== ply) return false;
+    if (before?.signature && !state.signature) return false;
+    if (!state.signature) return state.selected === ply;
+    const san = report.moves?.[ply - 1] || moveNode(ply)?.dataset.san;
+    const square = destination(san, ply);
+    if (!square) return false;
+    const type = san.match(/=([QRBN])/)?.[1] || (/^[O0]-/.test(san) ? "K" : san.match(/^[KQRBN]/)?.[0] || "P");
+    if (!state.pieces.includes((ply % 2 ? "w" : "b") + type.toLowerCase() + square)) return false;
+    if (before && before.selected !== ply && before.signature === state.signature) return false;
+    return state.selected === ply || !!before?.signature && before.signature !== state.signature;
+  }
+
+  async function waitForMove(report, ply, before, active) {
+    for (let attempt = 0; attempt < 5 && active(); attempt++) {
       await settle();
       if (!active()) return false;
-      const selected = selectedPly(mainLine());
-      if (selected === ply || (!selected && !current)) return true;
+      if (confirmed(report, ply, boardState(), before)) return true;
+    }
+    return false;
+  }
+
+  async function jump(report, ply, previous, active) {
+    if (!active() || obscured()) return false;
+    const before = boardState();
+    if (confirmed(report, ply, before)) return true;
+    const target = moveNode(ply);
+    if (target) {
+      if (!navigate(report, ply, previous)) return false;
+      if (await waitForMove(report, ply, before, active)) return true;
+      if (!active() || obscured()) return false;
+      // Never step from an uncertain position after a partial update.
+      const now = boardState();
+      if (now.signature !== before.signature || now.selected !== before.selected) return false;
     }
 
-    let from = selectedPly(mainLine());
+    let from = before.selected;
     if (!from) {
       const last = control("last");
       const first = control("first");
@@ -236,25 +290,20 @@ window.__C2L.review = (() => {
         await settle();
         if (!active()) return false;
         from = useLast ? report.evals.length : 0;
+        if (from === ply) return confirmed(report, ply, boardState(), before);
       } else if (previous && !target) {
         from = previous;
-      } else {
-        return false;
-      }
+      } else return false;
     }
-
-    const direction = ply > from ? "next" : "previous";
-    const step = direction === "next" ? 1 : -1;
+    if (from === ply) return false;
+    const step = ply > from ? 1 : -1;
     for (let position = from; position !== ply; position += step) {
-      if (!active()) return false;
-      const button = control(direction);
+      if (!active() || obscured()) return false;
+      const button = control(step === 1 ? "next" : "previous");
       if (!button) return false;
+      const prior = boardState();
       button.click();
-      await settle();
-      if (!active()) return false;
-      const selected = selectedPly(mainLine());
-      if (selected === ply) return true;
-      if (selected && selected !== position + step) return false;
+      if (!await waitForMove(report, position + step, prior, active)) return false;
     }
     return true;
   }
@@ -293,10 +342,9 @@ window.__C2L.review = (() => {
     const rect = board.getBoundingClientRect();
     svg.replaceChildren();
     if (!rect.width || !rect.height) return false;
-    const flipped = board.matches(".flipped, [orientation=black], [flipped=true]") ||
-      Boolean(board.closest(".board.flipped"));
+    const reversed = flipped(board);
     if (square) {
-      const [cx, cy] = squareCenter(square, flipped);
+      const [cx, cy] = squareCenter(square, reversed);
       // Only trust native last-move highlights when they include this destination.
       const highlights = [...(board.querySelectorAll?.(".highlight[class*='square-']") || [])]
         .map(node => String(node.className).match(/square-([1-8])([1-8])/))
@@ -305,7 +353,7 @@ window.__C2L.review = (() => {
       if (highlights.length === 2 && highlights.includes(square)) {
         const origin = highlights.find(value => value !== square);
         if (origin) {
-          const [x, y] = squareCenter(origin, flipped);
+          const [x, y] = squareCenter(origin, reversed);
           const start = document.createElementNS("http://www.w3.org/2000/svg", "rect");
           for (const [key, value] of Object.entries({
             x: x - .5, y: y - .5, width: 1, height: 1, fill: color, "fill-opacity": .18
@@ -320,9 +368,9 @@ window.__C2L.review = (() => {
       })) frame.setAttribute(key, value);
       svg.append(frame);
     }
-    drawArrow(svg, best, flipped);
+    drawArrow(svg, best, reversed);
     if (square && symbol) {
-      const [file, rank] = squareCenter(square, flipped);
+      const [file, rank] = squareCenter(square, reversed);
       const x = Math.min(7.77, file + .37);
       const y = Math.max(.23, rank - .37);
       const circle = document.createElementNS("http://www.w3.org/2000/svg", "circle");
@@ -360,19 +408,24 @@ window.__C2L.review = (() => {
     const label = side === "white" ? "White" : "Black";
     const tag = context.pgn?.match(new RegExp('^\\[' + label + ' "([^"]+)"\\]', "m"))?.[1];
     const name = tag && tag !== label && tag !== "?" ? tag : "";
-    const position = context.playerColor === side ? "bottom" : "top";
-    const container = document.querySelector(`.player-${side}, #player-${position}, .player-${position}, [data-cy="player-${position}"]`);
+    // Color is authoritative. A selector list would return the first card in
+    // DOM order, even if a different card matched the explicit color selector.
+    const bottom = boardElement() ? (flipped() ? "black" : "white") : context.playerColor;
+    const position = bottom === side ? "bottom" : "top";
+    const container = document.querySelector(`.player-${side}, [data-cy="player-${side}"], .player-component[data-color="${side}"]`) ||
+      document.querySelector(`#player-${position}, .player-${position}, [data-cy="player-${position}"]`);
     const selector = "[data-test-element='user-tagline-username'], .user-username-component, .cc-user-username-component, a[href*='/member/']";
     const username = document.querySelector(`[data-test-element="${side}-username"]`) ||
       container?.querySelector(selector);
-    const display = name || username?.textContent?.trim() || label;
+    const pageName = username?.pathname?.match(/^\/member\/([^/]+)/)?.[1] || username?.textContent?.trim();
+    const display = name || pageName || label;
     const match = [...document.querySelectorAll(selector)].find(el =>
       el.textContent.trim().toLowerCase() === display.toLowerCase());
     const card = match?.closest(".player-component, .player-row, .player-tagline, .player-info, .user-tagline, .player-top, .player-bottom, #player-top, #player-bottom") ||
       (username?.textContent?.trim() === display ? container : null);
     const image = card?.querySelector("img[class*='avatar'], [class*='avatar'] img, img[src*='/avatars/'], img[src*='/uploads/v1/user/']");
     const src = avatarUrl(image?.currentSrc) || avatarUrl(image?.src) || avatarUrl(image?.dataset?.src);
-    return { display, src, username: name || username?.textContent?.trim() };
+    return { display, src, username: name || pageName };
 
   }
 
@@ -387,5 +440,5 @@ window.__C2L.review = (() => {
     return Math.ceil(ply / 2) + (ply % 2 ? ". " : "… ") + (san || side);
   }
 
-  return { mainLine, classify, followReplay, avatarUrl, drawOverlay, destination, squareCenter, score, evaluation, phaseScores, moveLabel, navigate, jump, player, currentPly: () => selectedPly(mainLine()) };
+  return { boardElement, flipped, obscured, confirmed, boardState, mainLine, classify, followReplay, avatarUrl, drawOverlay, destination, squareCenter, score, evaluation, phaseScores, moveLabel, navigate, jump, player, currentPly: () => selectedPly(mainLine()) };
 })();

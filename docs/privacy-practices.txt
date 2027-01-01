@@ -1,5 +1,5 @@
 CHESS GAME REVIEW FREE — PRIVACY PRACTICES
-Version 0.3.0
+Version 0.3.1
 
 Upload the new package to the existing store item first. Copy each paragraph below into its matching field.
 

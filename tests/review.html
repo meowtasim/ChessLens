@@ -4,36 +4,59 @@
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>Game review preview</title>
 <style>
-  body { margin: 0; background: #171715; color: #eee; font: 15px system-ui; }
-  main { display: flex; justify-content: center; gap: 16px; margin: 3vh auto; }
-  article { width: min(36vw,400px); }
-  .analysis-sidebar { width: min(420px, 55vw); height: 94vh; background: #302e2b; border-radius: 16px; }
-  .board { display: grid; grid-template-columns: repeat(8,1fr); aspect-ratio: 1; margin-bottom: 16px; }
-  .board span { display: grid; place-items: center; font: min(4vw,40px)/1 serif; color: #151515; }
-  .board .white { color: white; text-shadow: 0 1px 3px black; }
-  .move-list { display: flex; flex-wrap: wrap; gap: 6px; }
-  button { background: #403d39; color: white; border: 0; padding: 8px; border-radius: 5px; }
-  button[aria-current=true] { background: #aedb80; color: #15200a; }
-  @media (max-width: 620px) { article { width: 92vw; } .analysis-sidebar { display: none; } }
+  * { box-sizing:border-box }
+  body { margin:0; background:#181917; color:#f5f3eb; font:15px system-ui,sans-serif }
+  main { display:flex; justify-content:center; align-items:center; gap:30px; min-height:100vh; padding:24px }
+  article { width:min(56vw,calc(100vh - 156px)); min-width:250px }
+  .analysis-sidebar { width:min(40vw,430px); height:calc(100vh - 48px); border-radius:15px; background:#2a2926 }
+  .board { overflow:hidden; position:relative; border-radius:7px; display:grid; grid-template-columns:repeat(8,1fr); grid-template-rows:repeat(8,1fr); aspect-ratio:1; container-type:inline-size }
+  .board span { display:grid; place-items:center; position:relative; font:10.6cqw/1 "DejaVu Sans","Apple Symbols",serif; color:#22221f; text-shadow:0 2px 1px #0002 }
+  .board .white { color:#fffef5; -webkit-text-stroke:0.32cqw #29271f; paint-order:stroke fill }
+  .board span::before,.board span::after { position:absolute; color:#556a44; font:bold 2.1cqw/1 system-ui; -webkit-text-stroke:0; text-shadow:none }
+  .board span.dark::before,.board span.dark::after { color:#eeeeda }
+  .board span::before { content:attr(data-rank); top:4px; left:4px }
+  .board span::after { content:attr(data-file); bottom:4px; right:4px }
+  .player { display:flex; align-items:center; gap:10px; height:54px }
+  .player b { font-size:17px }
+  .player span { color:#bcbcb2 }
+  .player strong { margin-left:auto; color:#d2d1c9; font-weight:500; font-size:13px }
+  .player i { display:grid; place-items:center; width:34px; aspect-ratio:1; border-radius:8px; background:#495e42; font:700 19px system-ui }
+  .player:first-child i { background:#534967 }
+  .move-list { display:flex; gap:6px; flex-wrap:wrap; position:absolute; top:110vh; width:40vw }
+  button { background:#403d39; color:white; border:0; padding:8px; border-radius:5px }
+  button[aria-current=true] { background:#aedb80; color:#15200a }
+  @media(max-width:750px) { main { display:block; padding:8px } article { width:min(100%,45vh); margin:auto } .analysis-sidebar {display:none} }
 </style>
 <main>
   <article>
-    <h1>Review preview</h1>
-    <p>Illustrative scores and recommendations. Click a colored count to filter key moves. Select a move to see the suggested alternative.</p>
+    <div class="player"><i>R</i><b>RookRunner</b><span>Black</span><strong>Ruy Lopez</strong></div>
     <div class="board"></div>
+    <div class="player"><i>K</i><b>KnightOwl</b><span>White</span><strong>Sample game</strong></div>
     <div class="move-list"></div>
-    <p><button onclick="location.reload()">Reset preview</button></p>
   </article>
   <aside class="analysis-sidebar"></aside>
 </main>
 <script src="../src/content/chesscom/review.js"></script>
 <script src="../src/content/chesscom/panel.js"></script>
 <script>
+  const mode = new URLSearchParams(location.search).get("view");
+  const flip = mode === "black";
+  const original = Element.prototype.attachShadow;
+  let root;
+  Element.prototype.attachShadow = function(options) {
+    root = original.call(this, options);
+    return root;
+  };
   const moves = "e4 e5 Nf3 Nc6 Bb5 a6 Ba4 Nf6 O-O Be7 Re1 b5 Bb3 d6 c3 O-O h3 Nb8 d4 Nbd7 c4 c6 Nc3 Qc7".split(" ");
   const list = document.querySelector(".move-list");
   const sequence = "e2e4 e7e5 g1f3 b8c6 f1b5 a7a6 b5a4 g8f6 e1g1".split(" ")
     .concat("f8e7 f1e1 b7b5 a4b3 d7d6 c2c3 e8g8 h2h3 c6b8 d2d4 b8d7 c3c4 c7c6 b1c3 d8c7".split(" "));
   const board = document.querySelector(".board");
+  if (flip) {
+    board.classList.add("flipped");
+    const [top, bottom] = document.querySelectorAll(".player");
+    [top.innerHTML, bottom.innerHTML] = [bottom.innerHTML, top.innerHTML];
+  }
   const index = square => 8 * (8 - Number(square[1])) + square.charCodeAt(0) - 97;
   function render(ply) {
     const pieces = [...("♜♞♝♛♚♝♞♜" + "♟".repeat(8) + " ".repeat(32) + "♙".repeat(8) + "♖♘♗♕♔♗♘♖")];
@@ -47,11 +70,25 @@
       if (move === "e8g8") apply("h8f8");
     }
     board.replaceChildren();
+    if (flip) pieces.reverse();
     pieces.forEach((piece,i) => {
       const tile = document.createElement("span");
-      tile.style.background = (i + Math.floor(i/8)) % 2 ? "#809661" : "#ebe9d4";
-      if ("♙♖♘♗♕♔".includes(piece)) tile.className = "white";
-      tile.textContent = piece;
+      const file = flip ? 8 - i%8 : i%8 + 1;
+      const rank = flip ? 1 + Math.floor(i/8) : 8 - Math.floor(i/8);
+      if (i%8 === 0) tile.dataset.rank = rank;
+      if (i >= 56) tile.dataset.file = String.fromCharCode(file + 96);
+      const dark = (i + Math.floor(i/8)) % 2;
+      const from = sequence[ply-1]?.slice(0,2) === String.fromCharCode(file+96) + rank;
+      tile.style.background = from ? "#ced978" : dark ? "#819b64" : "#edeed9";
+      if (dark) tile.classList.add("dark");
+      if (piece !== " ") {
+        const type = "♚♛♜♝♞♟".indexOf(piece);
+        const white = type < 0;
+        const idx = white ? "♔♕♖♗♘♙".indexOf(piece) : type;
+        tile.classList.add("piece", "square-" + file + rank, (white ? "w" : "b") + "kqrbnp"[idx]);
+        if (white) tile.classList.add("white");
+        tile.textContent = "♚♛♜♝♞♟"[idx];
+      }
       board.append(tile);
     });
   }
@@ -60,7 +97,7 @@
     const node = document.createElement("button");
     node.dataset.ply = i+1;
     node.dataset.san = san;
-    const tags = { 6: "Great", 9: "Best", 11: "Brilliant", 17: "Tricky", 23: "Miss" };
+    const tags = { 23: "Miss" };
     if (tags[i+1]) node.dataset.classification = tags[i+1];
     node.textContent = (i % 2 ? "" : (i/2+1) + ". ") + san;
     node.onclick = () => {
@@ -70,12 +107,14 @@
     list.append(node);
   });
   const panel = window.__C2L.panel;
-  panel.mount({ playerColor: "white", pgn: '[White "KnightOwl"]\n[Black "RookRunner"]' }, {});
+  list.children[flip ? 15 : 18].click();
+  panel.mount({ playerColor: flip ? "black" : "white", pgn: '[White "KnightOwl"]\n[Black "RookRunner"]' }, {});
+  Element.prototype.attachShadow = original;
   panel.showReport({
-    opening: {ply: 4, name: "Ruy Lopez · Closed Variation"},
+    opening: {ply: 6, name: "Ruy Lopez · Closed Variation"},
     white: {accuracy: 79, acpl: 62},
     black: {accuracy: 86.4, acpl: 39},
-    division: {middle: 9, end: 19},
+    division: {middle: 9},
     moves,
     evals: [35,50,28,140,100,121,-100,-80,-150,21,1,80,-90,20,15,200,130,170,-310,-245,-300,-120,-190,15].map(value=>({eval:value})),
     keyMistakes: [
@@ -84,5 +123,6 @@
       {ply:22,best:"b5c4",severity:"Inaccuracy"}
     ]
   });
+  if (mode === "moves" || flip) root.querySelector('[data-action="details"]').click();
 </script>
 </html>

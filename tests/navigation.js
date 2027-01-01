@@ -45,8 +45,16 @@ check("previous", "native previous without list");
 // Simulate the board's position independently of the review panel.
 var setTimeout = callback => callback();
 (async () => {
-  const game = { evals: Array(10).fill({}) };
+  const game = { evals: Array(10).fill({}), moves: "e4 e5 Nf3 Nc6 Bb5 a6 Ba4 Nf6 O-O Be7".split(" ") };
+  const pieces = ["wp square-54","bp square-55","wn square-63","bn square-36","wb square-25",
+    "bp square-16","wb square-14","bn square-66","wk square-71","bb square-57"];
   let position = 2;
+  let frozen;
+  const board = {
+    querySelectorAll: () => [{className: "piece " + pieces[(frozen || position)-1]}],
+    getBoundingClientRect: () => ({left:0,top:0,right:400,bottom:400})
+  };
+  document.querySelector = () => board;
   controls[0].click = () => position++;
   controls[1].click = () => position--;
   async function jump(to, active = () => true) {
@@ -67,6 +75,14 @@ var setTimeout = callback => callback();
   nodes[1].click = () => { position = 2; };
   if (!await jump(2) || position !== 2) throw Error("direct jump");
   print("PASS direct jump to Black's first move");
+  frozen = 2;
+  nodes[7].click = () => { position = 8; };
+  if (await jump(8)) throw Error("label moved but pieces did not");
+  print("PASS stale board rejects a changed selection");
+  nodes = [node(1, {ply:"1"}, "[data-ply]")];
+  controls = [];
+  if (await jump(1)) throw Error("unverified click");
+  print("PASS ignored clicks never confirm a jump");
 })().catch(error => { print(error, error.stack); quit(1); });
 for (const flipped of [false, true]) {
   const expected = flipped ? "3.5,1.5" : "4.5,6.5";

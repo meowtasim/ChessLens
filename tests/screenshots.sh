@@ -1,0 +1,19 @@
+#!/usr/bin/env bash
+# Run from the project root with Chrome or Brave installed.
+set -eu
+browser="${CHROME_BIN:-google-chrome}"
+dest="${1:-dist/screenshots}"
+mkdir -p "$dest"
+profile=$(mktemp -d)
+trap 'rm -rf "$profile"' EXIT
+render() {
+  "$browser" --headless --disable-gpu --disable-background-networking --hide-scrollbars \
+    --user-data-dir="$profile" --window-size=1280,800 --force-device-scale-factor=1 \
+    --virtual-time-budget=1500 "$@"
+}
+render --dump-dom "file://$PWD/tests/panel.html" > "$profile/checks.html"
+grep 'id="result"' "$profile/checks.html"
+grep -q 'checks passed' "$profile/checks.html"
+for view in overview moves black; do
+  render --screenshot="$dest/$view.png" "file://$PWD/tests/review.html?view=$view"
+done

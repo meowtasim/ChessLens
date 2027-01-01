@@ -16,6 +16,14 @@ window.__C2L.panel = (() => {
   let context;
   let handlers = {};
 
+  function view(details) {
+    elements.overview.hidden = details;
+    elements.movesView.hidden = !details;
+    elements.summary.setAttribute("aria-pressed", String(!details));
+    elements.details.setAttribute("aria-pressed", String(details));
+    elements.body.scrollTop = 0;
+  }
+
   function ensurePanel() {
     if (host?.isConnected && Object.values(elements).every(element => element.isConnected)) return;
     remove();
@@ -25,16 +33,17 @@ window.__C2L.panel = (() => {
     host.style.position = "fixed";
     host.style.top = "80px";
     host.style.right = "16px";
-    host.style.zIndex = "2147483647";
+    host.style.zIndex = "1000";
     const shadow = host.attachShadow({ mode: "closed" });
     shadow.innerHTML = `
       <style>
         :host { all: initial; color-scheme: dark; font: 14px/1.45 system-ui, sans-serif; }
         * { box-sizing: border-box; }
-        .panel { width: min(var(--width, 382px), calc(100vw - 32px)); max-height: var(--height, calc(100dvh - 96px)); display: flex; flex-direction: column; overflow: hidden; overflow-wrap: anywhere; border: 1px solid #ffffff16; border-radius: 15px; background: #262522; color: #f4f2ec; box-shadow: 0 14px 40px #0006; font-variant-numeric: tabular-nums; }
+        .panel { width: min(var(--width, 382px), calc(100vw - 24px)); max-height: var(--height, calc(100dvh - 96px)); display: flex; flex-direction: column; overflow: hidden; overflow-wrap: anywhere; border: 1px solid #ffffff16; border-radius: 15px; background: #262522; color: #f4f2ec; box-shadow: 0 14px 40px #0006; font-variant-numeric: tabular-nums; }
+        .panel { container-type: inline-size; }
         .panel.complete:not(.collapsed) { height: var(--height, auto); }
         header { display: flex; align-items: center; gap: 5px; padding: 11px 14px; background: #312f2c; }
-        h2 { flex: 1; margin: 0; font-size: 17px; letter-spacing: -.4px; }
+        h2 { flex: 1; margin: 0; font-size: clamp(14px, 4cqi, 17px); letter-spacing: -.4px; }
         h2::before { content: "♞"; color: #b1de78; font-size: 24px; margin-right: 8px; vertical-align: middle; }
         button { border: 0; border-radius: 8px; padding: 10px; background: #a4d66c; color: #18230f; font: inherit; font-weight: 700; cursor: pointer; }
         button:hover:not(:disabled) { filter: brightness(1.16); }
@@ -49,9 +58,9 @@ window.__C2L.panel = (() => {
         .actions { display: grid; gap: 8px; }
         .complete .actions { margin-top: 12px; }
         .secondary { background: #403d39; color: #eee; }
-        .compare { display: grid; grid-template-columns: minmax(0,1fr) 40% minmax(0,1fr); align-items: center; text-align: center; row-gap: 7px; font-weight: 700; }
+        .compare { display: grid; align-items: center; text-align: center; row-gap: 7px; font-weight: 700; }
         .compare small { color: #d0ccc5; font-size: 12px; font-weight: 550; }
-        .score { display: grid; place-items: center; text-align: center; width: min(72px, 92%); height: 36px; font-size: 19px; line-height: 1; font-weight: 850; letter-spacing: -.4px; border-radius: 6px; background: white; color: #302e2c; }
+        .score { display: grid; place-items: center; text-align: center; width: min(76px, 96%); height: 32px; font-size: 19px; line-height: 1; font-weight: 850; letter-spacing: -.4px; border-radius: 6px; background: white; color: #302e2c; }
         .dark { background: #34322f; color: white; }
         ${Object.entries(colors).map(([name, color]) =>
           `.${name} { color: ${color}; } .badge.${name} { background: ${color}; }`).join("")}
@@ -72,15 +81,35 @@ window.__C2L.panel = (() => {
         .jump .value { font-size: 13px; color: #dfdcd7; }
         .jump::after { content: "›"; color: #a49f97; font-size: 20px; text-align: center; }
         .jump[aria-current=true] { background: #ffffff12; }
-        .breakdown { padding: 10px 0; margin: 14px 0; border-block: 1px solid #ffffff20; }
-        .players, .tally { display: grid; grid-template-columns: minmax(92px,1fr) repeat(2,minmax(0,1fr)); align-items: center; justify-items: center; }
-        .tally { position: relative; min-height: 39px; }
-        .label { justify-self: start; font-size: 15px; font-weight: 700; color: #fff; letter-spacing: -.3px; }
-        .tally button { background: transparent; padding: 0; width: 46px; line-height: 34px; font-size: 19px; font-weight: 850; }
-        .tally button:disabled { opacity: 1; }
+        .breakdown { padding: 6px 0; margin: 4px 0 10px; border-block: 1px solid #ffffff20; }
+        .players, .tally, .compare { display: grid; grid-template-columns: minmax(0,1fr) minmax(112px,38%) minmax(0,1fr); align-items: center; justify-items: center; }
+        .compare .phase { width: 90%; }
+        .players .side { display: flex; align-items: center; gap: 5px; font-size: 12px; font-weight: 650; }
+        .side::before { content: ""; width: 10px; height: 10px; background: #faf9f6; border-radius: 50%; border: 1px solid #bbb6ae; }
+        .side.black::before { background: #151513; }
+        .tabs { display: grid; grid-template-columns: 1fr 1fr; border-bottom: 1px solid #ffffff18; background: #302f2b; }
+        .tabs button { color: #bfbbb4; background: transparent; border-radius: 0; border-bottom: 3px solid transparent; padding: 9px 2px; }
+        .tabs button[aria-pressed=true] { border-color: #a4d66c; color: #bce78b; }
+        .tabs, header { flex: none; }
+        .collapsed .tabs { display: none; }
+        .body { min-height: 0; }
+        .summary .players { position: sticky; top: -14px; z-index: 1; background: #262522; padding-block: 8px; }
+        .tally:nth-child(even) { background: #ffffff04; border-radius: 7px; }
+        .jump-nav { display: flex; gap: 5px; }
+        .jump-nav button { width: 32px; padding: 5px; }
+        .section-title h3 { font-size: 14px; margin: 0; }
+        @container (max-width: 335px) {
+          .body { padding-inline: 9px; }
+          .name, .label { font-size: 12px; }
+          .filters button { padding-inline: 4px; }
+          .score { font-size: 16px; }
+        }
+        .tally { position: relative; min-height: 32px; }
+        .label { display: flex; gap: 6px; align-items: center; justify-content: center; font-size: 13px; font-weight: 700; color: #fff; letter-spacing: -.3px; }
+        .tally button { background: transparent; padding: 0; width: 46px; line-height: 30px; font-size: 17px; font-weight: 850; }
+        .tally button:disabled { opacity: 1; color: #928f88; }
         .tally button:hover:not(:disabled) { background: #ffffff10; }
-        .tally .badge { position: absolute; grid-column: 2 / 4; left: 50%; top: 50%; transform: translate(-50%, -50%); width: 24px; height: 24px; font-size: 18px; pointer-events: none; }
-        .tally .badge.miss { font-size: 24px; }
+        .tally .badge { flex: none; width: 18px; height: 18px; font-size: 12px; }
         .key-title { scroll-margin-top: 110px; }
         .filters { display: grid; grid-template-columns: minmax(0,1fr) minmax(0,1fr) auto; padding: 3px; gap: 3px; margin: 8px 0 10px; background: #191917; border-radius: 10px; }
         .filters button { background: transparent; color: #c5c2bb; font-size: 12px; overflow: hidden; white-space: nowrap; text-overflow: ellipsis; padding: 7px 9px; }
@@ -98,9 +127,9 @@ window.__C2L.panel = (() => {
         }
         @keyframes spin { to { transform: rotate(360deg); } }
         .pending:has(+ .actions button:not([hidden])) { margin-bottom: 10px; }
-        .players { row-gap: 8px; margin-top: 10px; }
+        .players { row-gap: 4px; margin-top: 4px; }
         .name { max-width: 96%; font-size: 14px; font-weight: 750; text-overflow: ellipsis; overflow: hidden; white-space: nowrap; }
-        .avatar { position: relative; display: grid; place-items: center; width: min(72px, 92%); aspect-ratio: 1; background: #4c5448; border-radius: 7px; color: #e1f0d1; font-size: 25px; font-weight: 700; }
+        .avatar { position: relative; display: grid; place-items: center; width: 36px; aspect-ratio: 1; background: #4c5448; border-radius: 7px; color: #e1f0d1; font-size: 18px; font-weight: 700; }
         .avatar img { position: absolute; inset: 0; width: 100%; height: 100%; object-fit: cover; border-radius: inherit; }
         .avatar.selected { outline: 3px solid #89b64c; outline-offset: -3px; }
         .badge { display: inline-grid; place-items: center; border-radius: 50%; width: 21px; height: 21px; font: 950 15px/1 system-ui; letter-spacing: -.8px; color: white; text-shadow: 0 1px 0 #0003; box-shadow: 0 1px 0 #0006; }
@@ -116,30 +145,33 @@ window.__C2L.panel = (() => {
           <button class="icon" data-action="collapse" aria-expanded="true" aria-label="Collapse panel">−</button>
           <button class="icon" data-action="close" aria-label="Close panel">×</button>
         </header>
-        <div class="body">
+        <div class="tabs" data-role="tabs" hidden>
+          <button data-action="summary">Overview</button>
+          <button data-action="details">Key moves</button>
+        </div>
+        <div class="body" data-role="body">
           <p class="message" role="status" data-role="message"></p>
           <section data-role="report" hidden>
             <p class="opening" data-role="opening"></p>
             <svg class="graph" data-role="graph" viewBox="0 0 300 110" preserveAspectRatio="none" tabindex="0" role="slider" aria-valuemin="1" aria-label="Evaluation by move"></svg>
+            <div class="summary" data-role="overview">
             <div class="players">
-              <span></span>
-              <span class="name" data-role="white-name"></span>
-              <span class="name" data-role="black-name"></span>
-              <span class="label">Players</span>
+              <span class="side">White</span><span></span><span class="side black">Black</span>
               <span class="avatar" data-role="white-avatar" aria-hidden="true"></span>
+              <span></span>
               <span class="avatar" data-role="black-avatar" aria-hidden="true"></span>
-              <span class="label">Accuracy</span>
+              <span class="name" data-role="white-name"></span><span></span>
+              <span class="name" data-role="black-name"></span>
               <strong class="score" data-role="white-accuracy"></strong>
+              <span class="label">Accuracy</span>
               <strong class="score dark" data-role="black-accuracy"></strong>
             </div>
             <div class="breakdown">
-              <p class="muted" data-role="sources"></p>
               ${Object.entries(categories).map(([key, severity]) => {
                 const style = tone(severity);
                 return `<div class="tally" data-role="row-${key}">
-                  <span class="label">${severity}</span>
                   <button class="${style}" data-role="white-${key}"></button>
-                  <b class="badge ${style}" aria-hidden="true">${symbols[severity]}</b>
+                  <span class="label"><b class="badge ${style}" aria-hidden="true">${symbols[severity]}</b><span class="category">${severity}</span></span>
                   <button class="${style}" data-role="black-${key}"></button>
                 </div>`;
               }).join("")}
@@ -149,6 +181,9 @@ window.__C2L.panel = (() => {
               ${["Opening","Middlegame","Endgame"].map((label,i) =>
                 `<span class="phase" data-role="white-${i}"></span><small>${label}</small><span class="phase" data-role="black-${i}"></span>`).join("")}
             </div>
+            <p class="muted" data-role="sources"></p>
+            </div>
+            <div data-role="movesView" hidden>
             <div class="tools" data-role="tools">
               <small class="muted">Evaluation · White’s perspective</small>
               <div class="moves">
@@ -158,13 +193,20 @@ window.__C2L.panel = (() => {
               </div>
               <div class="note" data-role="note"></div>
             </div>
-            <h3 class="section-title key-title" data-role="key-title" tabindex="-1">Key moves</h3>
+            <div class="section-title">
+              <h3 class="key-title" data-role="key-title">Key moves</h3>
+              <div class="jump-nav">
+                <button class="secondary" data-action="earlier" title="Previous key move" aria-label="Previous key move">↑</button>
+                <button class="secondary" data-action="later" title="Next key move" aria-label="Next key move">↓</button>
+              </div>
+            </div>
             <div class="filters" role="group" aria-label="Filter key moves by player">
               <button data-action="filter-white"></button>
               <button data-action="filter-black"></button>
               <button data-action="filter-all">All</button>
             </div>
             <ul class="mistakes" data-role="mistakes"></ul>
+            </div>
           </section>
           <div class="actions">
             <div class="muted" data-role="disclosure">Selecting Analyze sends this game’s moves, player names and game details to Lichess. The imported game may be public.</div>
@@ -192,9 +234,11 @@ window.__C2L.panel = (() => {
       if (!["ArrowLeft", "ArrowRight"].includes(event.key)) return;
       event.preventDefault();
       event.stopPropagation();
+      if (elements.movesView.hidden) view(true);
       selectMove(context.ply + (event.key === "ArrowLeft" ? -1 : 1));
     });
     elements.graph.addEventListener("click", event => {
+      view(true);
       const rect = elements.graph.getBoundingClientRect();
       selectMove(1 + Math.round((event.clientX - rect.left) / rect.width * (reportData.evals.length - 1)));
     });
@@ -204,6 +248,24 @@ window.__C2L.panel = (() => {
       if (!button) return;
 
       switch (button.dataset.action) {
+        case "summary":
+          view(false);
+          break;
+        case "details":
+          view(true);
+          break;
+        case "earlier":
+        case "later": {
+          const rows = [...elements.mistakes.querySelectorAll("button")];
+          const next = button.dataset.action === "later"
+            ? rows.find(row => Number(row.dataset.ply) > context.ply)
+            : rows.reverse().find(row => Number(row.dataset.ply) < context.ply);
+          if (next) {
+            selectMove(Number(next.dataset.ply));
+            next.scrollIntoView({ block: "nearest" });
+          }
+          break;
+        }
         case "analyze":
           handlers.onAnalyze?.();
           break;
@@ -237,10 +299,8 @@ window.__C2L.panel = (() => {
           const [side, category] = button.dataset.role.split("-");
           renderKeyMoves(side, category);
           const first = matchingMoves(side, category)[0];
-          if (first) selectMove(first.ply, true, true);
-          elements["key-title"].style.scrollMarginTop = (elements.tools.offsetHeight + 8) + "px";
-          elements["key-title"].focus({ preventScroll: true });
-          elements["key-title"].scrollIntoView({ block: "start" });
+          view(true);
+          if (first) selectMove(first.ply);
           break;
         }
         case "filter-white":
@@ -249,7 +309,7 @@ window.__C2L.panel = (() => {
           renderKeyMoves(button.dataset.action.slice(7));
           break;
         case "mistake":
-          selectMove(Number(button.dataset.ply), true, true);
+          selectMove(Number(button.dataset.ply));
           break;
       }
     });
@@ -257,23 +317,24 @@ window.__C2L.panel = (() => {
 
   function dock() {
     if (!window.ResizeObserver) return;
-    const board = document.querySelector("wc-chess-board, chess-board, .board");
+    const board = review.boardElement();
     const sidebar = document.querySelector("#board-layout-sidebar, .board-layout-sidebar, .analysis-sidebar, [data-cy='analysis-sidebar']");
     function position() {
       const rect = sidebar?.getBoundingClientRect();
       const game = board?.getBoundingClientRect();
       const beside = rect && rect.width >= 285 && rect.height > 300 && rect.left >= (game?.right || 0) - 8;
-      const left = beside ? rect.left : game?.right + 12;
+      const left = beside ? rect.left : (game?.right ?? window.innerWidth) + 12;
       const width = Math.min(beside ? rect.width : 390, window.innerWidth - left - 10);
       const top = Math.max(8, beside ? rect.top : game?.top || 64);
       const height = Math.min(beside ? rect.height : game?.height || 0, window.innerHeight - top - 10);
-      const fits = width >= 280 && height > 300;
+      const fits = left >= 0 && width >= 280 && height > 300;
+      const below = !fits && game && window.innerHeight - game.bottom >= 245;
       host.style.left = fits ? left + "px" : "auto";
       host.style.top = fits ? top + "px" : "auto";
       host.style.right = fits ? "auto" : "12px";
       host.style.bottom = fits ? "auto" : "12px";
       host.style.setProperty("--width", fits ? width + "px" : "382px");
-      host.style.setProperty("--height", fits ? height + "px" : "min(58dvh, 740px)");
+      host.style.setProperty("--height", fits ? height + "px" : below ? (window.innerHeight - game.bottom - 20) + "px" : "min(48dvh, 600px)");
     }
     layoutObserver = new ResizeObserver(position);
     for (const node of [board, sidebar, document.documentElement]) if (node) layoutObserver.observe(node);
@@ -314,6 +375,7 @@ window.__C2L.panel = (() => {
     elements.analyze.hidden = report || pending;
     elements.export.hidden = pending || !handlers.onExport;
     elements.report.hidden = !report;
+    elements.tabs.hidden = !report;
     elements.panel.classList.toggle("complete", report);
     elements.open.hidden = !context.lichessUrl;
   }
@@ -341,8 +403,8 @@ window.__C2L.panel = (() => {
 
   function showOverlay(mistake, id) {
     if (!mistake || elements.collapse.getAttribute("aria-expanded") === "false") return;
-    const board = document.querySelector("wc-chess-board, chess-board, .board");
-    if (!board) return;
+    const board = review.boardElement();
+    if (!board || review.obscured(board)) return;
     const ply = mistake.ply;
     const annotation = {
       best: mistake.best,
@@ -350,15 +412,21 @@ window.__C2L.panel = (() => {
       symbol: symbols[mistake.severity],
       color: colors[tone(mistake.severity)] || "#b9db78"
     };
+    const position = review.boardState().signature;
     const redraw = () => {
       if (id !== navigationId) return;
-      if (!board.isConnected || !review.drawOverlay(elements.arrow, board, annotation)) hideOverlay();
+      if (!board.isConnected || review.obscured(board) || review.boardState().signature !== position || !review.drawOverlay(elements.arrow, board, annotation)) hideOverlay();
     };
     if (!review.drawOverlay(elements.arrow, board, annotation)) return;
     const resize = new ResizeObserver(redraw);
     resize.observe(board);
-    const orientation = new MutationObserver(redraw);
-    orientation.observe(board, { attributes: true, attributeFilter: ["class", "orientation", "flipped"] });
+    // Only remeasure the board once per frame while Chess.com animates.
+    let frame;
+    const orientation = new MutationObserver(() => {
+      if (!frame) frame = requestAnimationFrame(() => { frame = null; redraw(); });
+    });
+    orientation.observe(document.body, { subtree: true, childList: true, attributes: true,
+      attributeFilter: ["class", "orientation", "flipped", "hidden", "open", "aria-hidden", "style", "role", "aria-modal"] });
     window.addEventListener("scroll", redraw, true);
     window.addEventListener("resize", redraw);
     const dismiss = event => {
@@ -368,6 +436,7 @@ window.__C2L.panel = (() => {
     clearOverlay = () => {
       resize.disconnect();
       orientation.disconnect();
+      cancelAnimationFrame(frame);
       window.removeEventListener("scroll", redraw, true);
       window.removeEventListener("resize", redraw);
       document.removeEventListener("pointerdown", dismiss, true);
@@ -382,14 +451,21 @@ window.__C2L.panel = (() => {
       !(sign * after?.mate > 0) && after.mate !== 0;
   }
 
-  function selectMove(ply, sync = true, keyMove = false) {
+  function updateJumpButtons() {
+    const plies = [...elements.mistakes.querySelectorAll("button")].map(row => Number(row.dataset.ply));
+    elements.earlier.disabled = !plies.some(ply => ply < context.ply);
+    elements.later.disabled = !plies.some(ply => ply > context.ply);
+  }
+
+  function selectMove(ply, sync = true) {
     const count = reportData.evals.length;
     if (ply < 1 || ply > count) return;
     const id = ++navigationId;
-    jumping = keyMove;
-    const previous = context.ply;
+    jumping = sync;
+    const previous = context.confirmedPly;
     hideOverlay();
     context.ply = ply;
+    updateJumpButtons();
     elements.prev.disabled = ply === 1;
     elements.next.disabled = ply === count;
     elements.move.textContent = review.moveLabel(reportData, ply);
@@ -411,24 +487,22 @@ window.__C2L.panel = (() => {
     const x = count === 1 ? 150 : 300 * (ply - 1) / (count - 1);
     cursor.setAttribute("x1", String(x));
     cursor.setAttribute("x2", String(x));
-    if (keyMove) {
-      const path = window.location.pathname;
-      const active = () => id === navigationId && host?.isConnected &&
-        !elements.report.hidden && window.location.pathname === path;
-      const progress = elements.progress.textContent;
-      elements.progress.textContent = progress + " · Moving board…";
-      const finish = moved => {
-        if (!active()) return;
-        elements.progress.textContent = progress + (moved ? "" : " · Board unavailable");
-        jumping = false;
-        if (moved) showOverlay(highlight, id);
-      };
-      review.jump(reportData, ply, previous, active).then(finish, () => finish(false));
-    } else if (sync && !review.navigate(reportData, ply, previous || null)) {
-      elements.progress.textContent += " · Board unavailable";
-    } else {
-      showOverlay(highlight, id);
-    }
+    const path = window.location.pathname;
+    const active = () => id === navigationId && host?.isConnected &&
+      !elements.report.hidden && window.location.pathname === path;
+    const progress = elements.progress.textContent;
+    const finish = moved => {
+      if (!active()) return;
+      jumping = false;
+      context.confirmedPly = moved ? ply : null;
+      const covered = review.obscured();
+      elements.progress.textContent = progress + (covered ? " · Close the board dialog and retry" :
+        moved ? "" : " · Board out of sync");
+      if (moved && !covered) showOverlay(highlight, id);
+    };
+    if (!sync) return finish(review.confirmed(reportData, ply));
+    elements.progress.textContent += " · Moving board…";
+    review.jump(reportData, ply, previous, active).then(finish, () => finish(false));
   }
 
   function buildGraph(report) {
@@ -502,13 +576,13 @@ window.__C2L.panel = (() => {
       }
     });
     reportData = { ...report, classified: keyMistakes.sort((a,b) => a.ply - b.ply) };
-    elements.sources.textContent = "Shown when available · ~ estimated from opening or scores";
+    elements.sources.textContent = "Select a count to review moves. ~ marks estimates.";
     for (const [key, title] of Object.entries(categories)) {
       const row = elements["row-" + key];
       const items = matchingMoves("all", key);
       row.hidden = !items.length && !["inaccuracy", "mistake", "blunder", "mate"].includes(key);
       const estimated = items.some(move => move.source?.toLowerCase().includes("estimate"));
-      row.querySelector(".label").textContent = (estimated ? "~ " : "") + title;
+      row.querySelector(".category").textContent = (estimated ? "~ " : "") + title;
     }
     elements.opening.textContent = report.opening?.name || "Lichess analysis";
     for (const side of ["white", "black"]) {
@@ -534,10 +608,11 @@ window.__C2L.panel = (() => {
       });
     }
 
+    view(false);
     buildGraph(report);
     renderKeyMoves(context.playerColor || "all");
     const current = review.currentPly();
-    selectMove(current && current <= report.evals.length ? current : 1, !current);
+    selectMove(current && current <= report.evals.length ? current : 1, false);
     stopFollowing?.();
     const path = location.pathname;
     stopFollowing = review.followReplay(ply => {
@@ -612,6 +687,7 @@ window.__C2L.panel = (() => {
         : "No flagged moves for " + elements[filter + "-name"].textContent + ". Select All to see both players.";
       list.append(item);
     }
+    updateJumpButtons();
   }
 
   return {

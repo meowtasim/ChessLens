@@ -124,7 +124,7 @@ function c2lReviewContext() {
 window.__C2L.reviewContext = c2lReviewContext;
 
 function c2lPlayerColor() {
-  return document.querySelector("wc-chess-board.flipped, .board.flipped")
+  return window.__C2L.review?.flipped?.()
     ? "black"
     : "white";
 }

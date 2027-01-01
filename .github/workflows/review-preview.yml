@@ -1,0 +1,21 @@
+name: Review panel screenshots
+on:
+  push:
+    branches: [review/board-sync-0.3.1]
+    paths: ['tests/**', 'src/content/chesscom/**', '.github/workflows/review-preview.yml']
+permissions:
+  contents: read
+jobs:
+  capture:
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - run: bash tests/screenshots.sh
+      - uses: actions/upload-artifact@v4
+        with:
+          name: review-screenshots
+          path: dist/screenshots/*.png
+          if-no-files-found: error

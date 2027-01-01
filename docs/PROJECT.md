@@ -1,6 +1,6 @@
 # Chess Game Review Free project guide
 
-Last reviewed 29 December 2026 · Extension version 0.3.0
+Last reviewed 29 December 2026 · Extension version 0.3.1
 
 Use this file as the current feature and implementation reference. Update the relevant sections with changes to the interface, providers, permissions, storage or tests. Keep [README](../README.md) and the [store draft](CHROME_WEB_STORE.md) aligned with user-visible changes.
 
