@@ -1,6 +1,6 @@
 # Chess Game Review Free project guide
 
-Last reviewed 22 December 2026 · Extension version 0.2.0
+Last reviewed 29 December 2026 · Extension version 0.3.0
 
 Use this file as the current feature and implementation reference. Update the relevant sections with changes to the interface, providers, permissions, storage or tests. Keep [README](../README.md) and the [store draft](CHROME_WEB_STORE.md) aligned with user-visible changes.
 
@@ -15,7 +15,7 @@ The extension connects a completed Chess.com game to Lichess computer analysis. 
 3. Select a nonzero count to jump to the first matching position and filter Key moves by player and category. Select a player name or All to clear the category. Read the comparison rows from left to right as classification, White count, symbol, Black count. A zero is a count. A dash represents unavailable data.
 4. Click the graph or use the previous and next buttons. Keyboard arrows work inside the panel. A vertical cursor identifies the current half-move. The graph shows a larger white area when White leads and a larger dark area when Black leads.
 5. The key-move filter starts with the player at the bottom of the board when the game was detected. Board orientation may differ from the signed-in account. Choose a username or **All** to see both players with names on each row. The filter only changes the list. Select a key-move row to jump to the move. Each row shows the classification symbol, notation, judgment and evaluation. The selected row is highlighted. The panel shows the engine comment and best move when supplied.
-6. Use **Open on Lichess** for the selected position. Collapse the panel to see more of the page or close it for this visit. Reload the page to restore a closed panel.
+6. Use **Open on Lichess** for the selected position. Collapse the panel to see more of the page or close it for this visit. Choose **Show game review** in the toolbar popup to restore a closed panel. **Download PGN** saves the game without importing it.
 
 ### Classifications and overlays
 
@@ -61,8 +61,8 @@ The SVG is a non-interactive overlay. Board coordinates account for orientation 
 
 ### Request lifecycle
 
-1. The observer checks supported live and daily game URLs. Ordinary game pages including `/game/<id>` require a visible game-over marker or final result. An analysis route is accepted as a review context. The PGN result marker `*` alone does not establish completion.
-2. The extractor reads consecutive moves and normalizes piece symbols, castling and annotations. When extraction fails it can search the latest two public monthly archives for each detected player. This runs when Analyze is selected.
+1. The observer checks supported live and daily game URLs. Ordinary game pages including `/game/<id>` require a visible game-over marker, final result or a visible review link for that game in the board sidebar or dialog. **Show game review** can also verify a final PGN from the public archives when no clock is running. An analysis route is accepted as a review context. The PGN result marker `*` alone does not establish completion.
+2. The extractor reads consecutive moves and normalizes piece symbols, castling and annotations. When extraction fails it can search the latest two public monthly archives for each detected player. This runs on request for analysis, download or toolbar recovery.
 3. The worker checks for a cached report or existing session link before importing. It deduplicates concurrent imports by game ID. If Lichess rejects page-generated PGN, the observer retries once with a different archived PGN for the same game.
 4. A background Lichess tab opens with a marker. Its content script removes the marker and looks for the analysis button for up to six seconds. A session flag prevents repeated clicks. The worker checks the game export independently.
 5. Normal polling allows 16 attempts with 2.5 seconds between attempts. Network latency adds time. A browser alarm provides a follow-up check and handles rate limiting. Reports with evaluations but missing player summaries can still render.
@@ -93,6 +93,7 @@ Open [tests/panel.html](../tests/panel.html) locally to run Shadow DOM checks. O
 ```sh
 jsc tests/finished-game.js
 jsc tests/replay.js
+jsc tests/oauth.js
 jsc tests/import.js
 jsc tests/sync.js
 jsc tests/navigation.js

@@ -43,7 +43,19 @@
     return body;
   }
 
-  async function connect() {
+  // The toolbar popup can close and reopen while the browser owns the sign-in window.
+  let pendingConnection = null;
+
+  function connect() {
+    if (!pendingConnection) {
+      pendingConnection = authorize().finally(() => {
+        pendingConnection = null;
+      });
+    }
+    return pendingConnection;
+  }
+
+  async function authorize() {
     const redirectUri = chrome.identity.getRedirectURL();
     const verifier = randomBase64Url(64);
     const state = randomBase64Url(32);
@@ -60,10 +72,21 @@
       state
     }).toString();
 
-    const callbackUrl = await chrome.identity.launchWebAuthFlow({
-      url: authorizationUrl.toString(),
-      interactive: true
-    });
+    let callbackUrl;
+    try {
+      callbackUrl = await chrome.identity.launchWebAuthFlow({
+        url: authorizationUrl.toString(),
+        interactive: true
+      });
+    } catch (error) {
+      if (/only one web auth flow/i.test(error.message)) {
+        throw new Error("Another sign-in window is open. Finish or close it, then try again. If you can't find it, restart your browser.");
+      }
+      if (/user (did not approve|cancel|closed)|window (was )?closed/i.test(error.message)) {
+        throw new Error("Sign-in was canceled. Click Connect to Lichess to try again.");
+      }
+      throw error;
+    }
 
     if (!callbackUrl) throw new Error("Lichess did not return an authorization response.");
 
@@ -120,7 +143,7 @@
       }
     });
 
-    return { username: account.username };
+    return { connected: true, username: account.username };
   }
 
   async function disconnect() {
@@ -147,6 +170,7 @@
   }
 
   async function getStatus() {
+    if (pendingConnection) return { connecting: true };
     const stored = await chrome.storage.local.get(ACCOUNT_STORAGE_KEY);
     const account = stored[ACCOUNT_STORAGE_KEY];
     return {
@@ -155,5 +179,11 @@
     };
   }
 
-  globalThis.LichessOAuth = { connect, disconnect, getStatus };
+  // Observing an existing request must never open a new window.
+  async function waitForConnection() {
+    await pendingConnection;
+    return getStatus();
+  }
+
+  globalThis.LichessOAuth = { connect, disconnect, getStatus, waitForConnection };
 })();

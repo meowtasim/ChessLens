@@ -97,9 +97,10 @@
       if (result.status === "INVALID_PGN") {
         throw new Error("Lichess rejected the archived PGN. Check the exported game in Lichess’s import form.");
       } else if (result.status === "NOT_CONNECTED") {
-        c2l.panel.showMessage("Connect your Lichess account from the extension popup first.", {
-          error: true
-        });
+        stage = "Connecting to Lichess";
+        c2l.panel.showMessage("Finish signing in to Lichess, then choose Analyze again.", { pending: true });
+        await sendMessage({ type: "CONNECT_LICHESS" });
+        if (isCurrent()) c2l.panel.showMessage("Connected. Choose Analyze to submit this game.");
       } else if (result.status === "COMPLETE") {
         c2l.panel.showReport(result.report);
       } else if (result.status === "PENDING") {
@@ -119,11 +120,37 @@
     }
   }
 
+  async function downloadPgn(gameId, button) {
+    const request = requestId;
+    button.disabled = true;
+    button.textContent = "Preparing PGN…";
+    try {
+      const game = await c2l.extractFinishedGame();
+      if (request !== requestId || lastPath !== window.location.pathname) {
+        button.textContent = "Download PGN";
+        return;
+      }
+      if (game?.gameId !== gameId || !game.pgn) throw new Error("Expand the move list or retry after Chess.com archives the game.");
+      const link = document.createElement("a");
+      link.download = "chess-" + gameId + ".pgn";
+      link.href = URL.createObjectURL(new Blob([game.pgn], { type: "application/x-chess-pgn" }));
+      link.click();
+      setTimeout(() => URL.revokeObjectURL(link.href), 10000);
+      button.textContent = "Download PGN";
+    } catch (error) {
+      button.textContent = "Download failed · Retry";
+      button.title = error.message;
+    } finally {
+      button.disabled = false;
+    }
+  }
+
   async function mountGame(game) {
     const request = ++requestId;
     c2l.panel.mount(
       { chesscomGameId: game.gameId, playerColor: game.playerColor, pgn: game.pgn },
       {
+        onExport: button => downloadPgn(game.gameId, button),
         onAnalyze: () => analyzeCurrentGame(game.gameId, game.playerColor),
         onOpen: (ply) => {
           sendMessage({
@@ -158,12 +185,19 @@
       c2l.panel.remove();
       lastPath = window.location.pathname;
     }
-    if (scanTimer || processedGameId) return;
+    if (scanTimer) return;
     // Throttle instead of resetting on every clock tick or animation.
     scanTimer = setTimeout(() => {
       scanTimer = null;
       if (window.location.pathname !== lastPath) return scheduleScan();
+      if (processedGameId && !document.querySelector(".clock-running, [data-running='true']")) return;
       const game = c2l.reviewContext();
+      if (processedGameId && game?.running) {
+        requestId++;
+        clearTimeout(reportTimer);
+        processedGameId = null;
+        c2l.panel.remove();
+      }
       if (game?.status !== "READY" || processedGameId) return;
       return mountGame(game).catch(error => console.error("Could not mount game review", error));
     }, 150);
@@ -172,15 +206,31 @@
   const pageObserver = new MutationObserver(scheduleScan);
   if (document.body) pageObserver.observe(document.body, {
     childList: true, subtree: true, characterData: true,
-    attributes: true, attributeFilter: ["hidden", "aria-hidden", "class"]
+    attributes: true, attributeFilter: ["hidden", "aria-hidden", "class", "data-running", "open", "href", "data-cy"]
   });
   window.addEventListener("popstate", scheduleScan);
   window.addEventListener("hashchange", scheduleScan);
   window.setInterval(() => {
-    if (window.location.pathname !== lastPath) scheduleScan();
+    // Catch a dialog that became visible after a CSS transition without further mutations.
+    if (window.location.pathname !== lastPath || (!processedGameId && !document.hidden &&
+        /^\/game\//.test(lastPath))) scheduleScan();
   }, 1000);
 
-  chrome.runtime.onMessage.addListener((message) => {
+  chrome.runtime.onMessage.addListener((message, sender, respond) => {
+    if (message?.type === "SHOW_REVIEW") {
+      const path = window.location.pathname;
+      c2l.checkArchive().then(game => {
+        if (path !== window.location.pathname) return respond({ error: "Game changed. Try again." });
+        if (!game) return respond({ error: "Open a finished Chess.com game first." });
+        if (game.status !== "READY") return respond({ error: game.running
+          ? "Wait for the game to finish."
+          : "No final result yet. Try again after Chess.com updates its archive." });
+        if (lastPath !== path) scheduleScan();
+        if (!c2l.panel.reveal()) mountGame(game).catch(showAnalyzeError);
+        respond({ ok: true });
+      }).catch(error => respond({ error: error.message }));
+      return true;
+    }
     if (!processedGameId || message?.chesscomGameId !== processedGameId || lastPath !== window.location.pathname) return;
     if (!["CHESSCOM_REPORT_READY", "CHESSCOM_REPORT_TIMEOUT", "CHESSCOM_RATE_LIMITED",
           "CHESSCOM_ANALYSIS_ERROR"].includes(message.type)) return;

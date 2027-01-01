@@ -1,5 +1,5 @@
 CHESS GAME REVIEW FREE — PRIVACY PRACTICES
-Version 0.2.0
+Version 0.3.0
 
 Upload the new package to the existing store item first. Copy each paragraph below into its matching field.
 
@@ -13,7 +13,7 @@ Lichess analysis can take time. A one-time alarm lets the extension resume check
 
 HOST PERMISSION JUSTIFICATION
 
-www.chess.com lets the extension identify supported game pages, read the moves and player details, display the report and navigate the replay board. api.chess.com provides public player avatars and a fallback game record when the page does not supply usable moves. lichess.org is used to authorize the user's account, import the selected game, request analysis in the imported game's tab and retrieve the report.
+www.chess.com lets the extension identify supported game pages, read the moves and player details, display the report and navigate the replay board. api.chess.com provides public player avatars and a fallback game record for review, PGN download or verifying completion when the toolbar is used. lichess.org is used to authorize the user's account, import the selected game, request analysis in the imported game's tab and retrieve the report.
 
 IDENTITY JUSTIFICATION
 

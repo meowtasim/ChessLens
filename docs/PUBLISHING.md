@@ -5,6 +5,7 @@ Use the [1280 × 800 screenshot](assets/store-screenshot-1280x800.jpg) for the l
 ## 1. Verify the candidate
 
 - Open the [sample review](../tests/review.html). Run the [project checks](PROJECT.md). Load a fresh unpacked copy in Chrome and Brave. Use a completed game with two distinct usernames, profile pictures and mistakes from both sides. Confirm both player filters, All, badges, arrows and flipped-board placement.
+- Finish a live game and stay on the original board. Check the prompt after resignation and timeout, dismiss it, restore it from the toolbar, download the PGN and play a rematch. Check the panel disappears and the previous result is ignored.
 - Test connecting, disconnecting, archive fallback, clearing reports and reviewing an already analyzed game. Verify unfinished live and daily games cannot trigger a review. Confirm the extension has no unexpected access on unrelated pages.
 - Review the need for the Lichess preference scope. Test any permission changes with a fresh install. Review naming, icon ownership, third-party terms and the intended license before release.
 - Confirm that the developer contact on the listing is monitored. Review [the privacy policy](PRIVACY.md) and publish it at a stable public URL. Confirm the policy and dashboard declarations match the shipped behavior, including profile and archive lookups. See [Chrome user data guidance](https://developer.chrome.com/docs/webstore/program-policies/user-data-faq).
@@ -31,8 +32,8 @@ Check the staged diff for personal data, private game identifiers and credential
 
 ```sh
 mkdir -p dist
-COPYFILE_DISABLE=1 zip -X -r dist/chess-game-review-free-0.2.0.zip manifest.json icons src -x '*/.DS_Store' '*/._*'
-unzip -l dist/chess-game-review-free-0.2.0.zip
+COPYFILE_DISABLE=1 zip -X -r dist/chess-game-review-free-0.3.0.zip manifest.json icons src -x '*/.DS_Store' '*/._*'
+unzip -l dist/chess-game-review-free-0.3.0.zip
 ```
 
 Start with a fresh ZIP to avoid stale files. The manifest must be at the archive root. Keep tests, drafts and repository metadata out of the upload.

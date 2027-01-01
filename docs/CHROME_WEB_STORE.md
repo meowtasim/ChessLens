@@ -22,8 +22,8 @@ Filter by username to focus on one player, or choose All to compare both sides. 
 
 ### Get started
 
-1. Connect your Lichess account from the extension popup.
-2. Open a finished game on Chess.com.
+1. Finish a game on Chess.com and stay on the board. If the panel is missing, choose Show game review from the extension icon.
+2. Connect your Lichess account for analysis or use Download PGN to save the moves without signing in.
 3. Select Analyze with Lichess and keep the Lichess tab open while the report is prepared.
 
 ### Accounts and game data

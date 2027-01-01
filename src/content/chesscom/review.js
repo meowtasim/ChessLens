@@ -44,6 +44,7 @@ window.__C2L.review = (() => {
       "wc-simple-move-list [data-node], .move-list-row [data-node], .analysis-move-list [data-node]",
       "wc-simple-move-list [data-ply], .move-list [data-ply], wc-move-list [data-ply]",
       "wc-move-list [data-node], .move-list [data-node], .node[data-node], .move-node[data-node]",
+      "wc-simple-move-list .node, wc-move-list .node, .move-list-row .move-text-component",
       ".main-line .node, .main-line .move-text-component, .main-line .move-node, .main-line-row .node, .main-line-row .move-text-component"
     ];
     for (const selector of selectors) {
@@ -361,7 +362,7 @@ window.__C2L.review = (() => {
     const name = tag && tag !== label && tag !== "?" ? tag : "";
     const position = context.playerColor === side ? "bottom" : "top";
     const container = document.querySelector(`.player-${side}, #player-${position}, .player-${position}, [data-cy="player-${position}"]`);
-    const selector = "[data-test-element='user-tagline-username'], .user-username-component, a[href*='/member/']";
+    const selector = "[data-test-element='user-tagline-username'], .user-username-component, .cc-user-username-component, a[href*='/member/']";
     const username = document.querySelector(`[data-test-element="${side}-username"]`) ||
       container?.querySelector(selector);
     const display = name || username?.textContent?.trim() || label;

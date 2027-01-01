@@ -79,6 +79,14 @@ load("src/content/chesscom/observer.js");
     ? { ok: true, pgn: attempts[0] } : { ok: true, status: "INVALID_PGN" };
   await analyze();
   check(status.includes("No alternative PGN"), "skip identical archive");
+  const calls = [];
+  chrome.runtime.sendMessage = async message => {
+    calls.push(message.type);
+    return { ok: true, status: "NOT_CONNECTED" };
+  };
+  await analyze();
+  check(calls.join(",") === "ANALYZE_CHESSCOM_GAME,CONNECT_LICHESS" && status.includes("Connected"),
+    "sign in from board and wait for explicit submission");
   location.pathname = "/game/live/123";
   window.getComputedStyle = () => ({ display: "block", visibility: "visible" });
   document.querySelector = selector => selector.includes(".game-result")

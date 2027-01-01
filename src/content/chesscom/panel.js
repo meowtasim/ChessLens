@@ -169,6 +169,7 @@ window.__C2L.panel = (() => {
           <div class="actions">
             <div class="muted" data-role="disclosure">Selecting Analyze sends this game’s moves, player names and game details to Lichess. The imported game may be public.</div>
             <button data-action="analyze">Analyze with Lichess</button>
+            <button class="secondary" data-action="export">Download PGN</button>
             <button class="secondary" data-action="open" hidden>Open on Lichess ↗</button>
           </div>
         </div>
@@ -205,6 +206,9 @@ window.__C2L.panel = (() => {
       switch (button.dataset.action) {
         case "analyze":
           handlers.onAnalyze?.();
+          break;
+        case "export":
+          handlers.onExport?.(button);
           break;
         case "open":
           handlers.onOpen?.(context?.ply || 0);
@@ -308,6 +312,7 @@ window.__C2L.panel = (() => {
     elements.message.classList.toggle("pending", pending);
     elements.disclosure.hidden = report || pending;
     elements.analyze.hidden = report || pending;
+    elements.export.hidden = pending || !handlers.onExport;
     elements.report.hidden = !report;
     elements.panel.classList.toggle("complete", report);
     elements.open.hidden = !context.lichessUrl;
@@ -610,11 +615,16 @@ window.__C2L.panel = (() => {
   }
 
   return {
+    reveal() {
+      if (!host?.isConnected) return false;
+      if (elements.panel.classList.contains("collapsed")) elements.collapse.click();
+      return true;
+    },
     mount(gameContext, panelHandlers) {
       context = { ...gameContext, ply: 0 };
       handlers = panelHandlers || {};
       ensurePanel();
-      setState("This game is finished and ready for review.");
+      setState("Game over. Review your moves or save a PGN file.");
     },
     showMessage(message, options) {
       setState(message, options);

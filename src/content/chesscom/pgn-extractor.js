@@ -54,7 +54,7 @@ const resultOwners = new WeakMap();
 
 function c2lFinishedResult(gameId) {
   const isVisible = (element) => {
-    if (!element?.getClientRects?.().length) return false;
+    if (element?.closest?.("[hidden], [aria-hidden='true']") || !element?.getClientRects?.().length) return false;
     const style = window.getComputedStyle(element);
     return style.display !== "none" && style.visibility !== "hidden";
   };
@@ -66,33 +66,55 @@ function c2lFinishedResult(gameId) {
     resultOwners.set(element, { id: gameId, text: element.textContent });
     return true;
   });
-  const modal = visible(".game-over-modal-container, [data-cy='game-over-modal'], [data-test-element='game-over-modal'], .game-over-modal, .game-over-modal-content, .game-over-header").length;
-  const results = visible(".game-result, .game-result-header, [data-cy='game-result'], [data-test-element='game-result'], .move-list-result, wc-simple-move-list .result, .result-component");
+  const modal = visible([
+    ".game-over-modal-container", "[data-cy='game-over-modal']", "[data-test-element='game-over-modal']",
+    ".game-over-modal", ".game-over-modal-content", ".game-over-header", ".game-over-modal-component",
+    ".game-over-header-component", ".game-over-buttons-component", ".game-over-component",
+    ".board-modal-container [class*='game-over-']", "wc-game-over-modal",
+    "#board-layout-sidebar [data-cy='rematch-button']",
+    ".board-modal-container [data-cy='rematch-button']", "#board-layout-sidebar [data-cy='game-over']"
+  ].join(", ")).length;
+  const results = visible([
+    ".game-result", ".game-result-header", "[data-cy='game-result']", "[data-test-element='game-result']",
+    ".move-list-result", "wc-simple-move-list .result", "wc-move-list .result",
+    "#board-layout-sidebar .result-component", ".board-modal-container .result-component", ".game-result-component", ".move-list-row-result", ".game-over-score",
+    "wc-simple-move-list .move-result", ".game-over-header-score"
+  ].join(", "));
   for (const element of results) {
     const text = element.textContent.replace(/[–—−]/g, "-").replace(/½/g, "1/2").trim();
     const result = text.match(/(?:^|\s)(1\/2\s*-\s*1\/2|1\s*-\s*0|0\s*-\s*1)(?=$|\s)/)?.[1];
     if (result) return { finished: true, result: result.replace(/\s/g, "") };
   }
-  return { finished: Boolean(modal), result: "*" };
+  // A finished board can keep a review link after the dialog is dismissed.
+  const reviewLink = visible(
+    "#board-layout-sidebar a[href*='/analysis/game/'], .board-modal-container a[href*='/analysis/game/']"
+  ).some(link => link.pathname?.match(/^\/analysis\/game\/(?:(?:live|daily)\/)?(\d+)\/review(?:\/|$)/)?.[1] === gameId);
+  return { finished: Boolean(modal || reviewLink), result: "*" };
 }
 
 // A game-over dialog can close before the user clicks Analyze.
 let completedPath;
 let completedResult;
+let archivedPgn;
 function c2lReviewContext() {
   const path = window.location.pathname;
   if (completedPath !== path) {
     completedPath = path;
-    completedResult = null;
+    completedResult = archivedPgn = null;
   }
   const route = c2lGameRoute();
   if (!route) return null;
-  const clock = document.querySelector(".clock-running, [data-cy='clock'][data-running='true'], .clock-player-turn:not(.clock-stopped)");
-  if (clock?.getClientRects?.().length) {
-    completedResult = null;
-    return { gameId: route.gameId, status: "IN_PROGRESS" };
+  const clocks = document.querySelectorAll(".clock-running, [data-cy='clock'][data-running='true'], .clock-component[data-running='true']");
+  if ([...clocks].some(clock => clock.getClientRects?.().length && !clock.closest?.("[hidden], [aria-hidden='true']"))) {
+    completedResult = archivedPgn = null;
+    return { gameId: route.gameId, status: "IN_PROGRESS", running: true };
   }
   const completion = c2lFinishedResult(route.gameId);
+  // A turn highlight sometimes outlives the clock in a game-over dialog.
+  const turn = document.querySelector(".clock-player-turn:not(.clock-stopped)");
+  if (turn?.getClientRects?.().length && !completion.finished && !completedResult) {
+    return { gameId: route.gameId, status: "IN_PROGRESS", running: true };
+  }
   if (completion.finished && (!completedResult || completion.result !== "*")) {
     completedResult = completion.result;
   }
@@ -125,12 +147,9 @@ function c2lBuildPgnFromDom(result) {
   moves.sort((a, b) => a.ply - b.ply);
   if (!moves.length) return null;
 
-  const white =
-    document.querySelector("[data-test-element='white-username'], .player-white .user-username-component")
-      ?.textContent?.trim() || "White";
-  const black =
-    document.querySelector("[data-test-element='black-username'], .player-black .user-username-component")
-      ?.textContent?.trim() || "Black";
+  const playerColor = c2lPlayerColor();
+  const white = window.__C2L.review?.player?.("white", { playerColor }).display || "White";
+  const black = window.__C2L.review?.player?.("black", { playerColor }).display || "Black";
   const headers = [
     '[Event "Chess.com Game"]',
     '[Site "Chess.com"]',
@@ -167,6 +186,7 @@ window.__C2L.extractFinishedGame = async function extractFinishedGame({ archiveO
   const route = c2lReviewContext();
   if (!route || route.status !== "READY") return route;
   const { playerColor } = route;
+  if (archivedPgn) return { ...route, pgn: archivedPgn, source: "pubapi" };
   const domPgn = !archiveOnly && c2lBuildPgnFromDom(route.result);
   if (domPgn) {
     return {
@@ -178,32 +198,42 @@ window.__C2L.extractFinishedGame = async function extractFinishedGame({ archiveO
     };
   }
 
+  const pgn = await c2lFindArchivedGame(route.gameId);
+  if (pgn) return { ...route, pgn, source: "pubapi" };
+  return { status: "NO_PGN", gameId: route.gameId, playerColor };
+};
+
+async function c2lFindArchivedGame(gameId) {
   const usernames = Array.from(
     document.querySelectorAll(
       "[data-test-element='user-tagline-username'], [data-test-element='white-username'], " +
       "[data-test-element='black-username'], .user-username-component, " +
-      "#player-top a[href*='/member/'], #player-bottom a[href*='/member/']"
+      "#player-top a[href*='/member/'], #player-bottom a[href*='/member/'], " +
+      ".player-component a[href*='/member/'], .player-component .cc-user-username-component"
     )
   )
     .map(element => element.pathname?.match(/^\/member\/([^/]+)/)?.[1] || element.textContent?.trim())
     .filter(name => /^@?[a-z0-9_-]{1,50}$/i.test(name));
 
-  for (const username of new Set(usernames)) {
-    const apiPgn = await c2lFetchPgnFromPubApi(username, route.gameId);
-    if (apiPgn) {
-      return {
-        status: "READY",
-        gameId: route.gameId,
-        playerColor,
-        pgn: apiPgn,
-        source: "pubapi"
-      };
-    }
+  for (const username of [...new Set(usernames)].slice(0, 2)) {
+    const pgn = await c2lFetchPgnFromPubApi(username, gameId);
+    if (pgn) return pgn;
   }
+  return null;
+}
 
-  return {
-    status: "NO_PGN",
-    gameId: route.gameId,
-    playerColor
-  };
+// Only a toolbar click can trigger this fallback. Never infer completion from
+// a quiet board, a missing clock or the numeric URL alone.
+window.__C2L.checkArchive = async function () {
+  const path = window.location.pathname;
+  const game = c2lReviewContext();
+  if (!game || game.running || game.status === "READY") return game;
+  const pgn = await c2lFindArchivedGame(game.gameId);
+  const current = c2lReviewContext();
+  if (path !== window.location.pathname || current?.running || current?.status === "READY") return current;
+  const result = pgn?.match(/^\[Result "(1-0|0-1|1\/2-1\/2)"\]/m)?.[1];
+  if (!result) return current;
+  archivedPgn = pgn;
+  completedResult = result;
+  return c2lReviewContext();
 };

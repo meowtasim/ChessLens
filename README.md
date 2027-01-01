@@ -10,9 +10,13 @@ Review a finished Chess.com game on the same board with Lichess analysis. Find t
 
 ## Review a game
 
-1. Open the extension popup and connect your Lichess account.
-2. After the game ends, click **Analyze with Lichess** on the Chess.com game page.
+1. Finish a game on Chess.com and stay on the board. The review panel appears when it detects the result, including on `/game/<id>`.
+2. Choose **Analyze with Lichess**. If prompted, sign in and select Analyze again. Keep the Lichess tab open while the report loads.
 3. Click a player’s mistake count to jump to the first matching move. Use **←** and **→** to step through the game and follow the evaluation graph.
+
+**Missing or closed panel?** Click the extension icon and choose **Show game review**. If the page has no visible result, this checks the recent public Chess.com archives. New games can take time to appear there. Reload existing Chess.com tabs after installing an update.
+
+**Save a game** with **Download PGN** without signing in to Lichess. The file uses the displayed moves when possible. If only the game-over dialog was available, its result may be marked `*` (unknown).
 
 The colored badge marks the move played. The green arrow shows the suggested alternative when available. Select either username to focus on one player, or **All** to review both.
 

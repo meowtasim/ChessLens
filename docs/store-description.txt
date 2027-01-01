@@ -11,7 +11,9 @@ What's included?
 • Estimated opening, middlegame and endgame accuracy.
 • Move-by-move navigation and clickable mistakes.
 
-Simply connect your free Lichess account, open a finished Chess.com game and click Analyze.
+Stay on the board after your game ends. Choose Analyze with Lichess and sign in if prompted. If you closed the panel, select Show game review from the extension icon.
+
+You can also download the PGN without a Lichess account. Analysis sends the game record to Lichess, where it may be public.
 
 No premium subscription required. No manual PGN exports.
 

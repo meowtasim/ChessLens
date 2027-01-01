@@ -91,7 +91,9 @@
     check(role("black-blunder").disabled, "empty counts disabled");
     action("collapse").click();
     check(action("collapse").getAttribute("aria-expanded") === "false", "collapse");
+    check(panel.reveal() && action("collapse").getAttribute("aria-expanded") === "true", "toolbar expands collapsed panel");
     action("close").click();
+    check(!panel.reveal(), "closed panel needs fresh mount");
     panel.showMessage("Late response");
     panel.showReport(report);
     check(!document.getElementById("c2l-review-panel"), "dismissal");

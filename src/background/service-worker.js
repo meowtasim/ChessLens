@@ -453,6 +453,8 @@ async function handleMessage(message, sender) {
   switch (message?.type) {
     case "GET_AUTH_STATUS":
       return LichessOAuth.getStatus();
+    case "WAIT_FOR_LICHESS":
+      return LichessOAuth.waitForConnection();
     case "CONNECT_LICHESS":
       return LichessOAuth.connect();
     case "DISCONNECT_LICHESS":

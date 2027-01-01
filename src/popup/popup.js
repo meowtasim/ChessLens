@@ -21,33 +21,34 @@ async function sendMessage(type) {
   return response;
 }
 
+function showAccount(result) {
+  statusElement.textContent = result.connected ? `Connected as @${result.username}` : "Not connected";
+  connectButton.hidden = Boolean(result.connected);
+  connectButton.disabled = false;
+  disconnectButton.hidden = !result.connected;
+}
+
 async function refreshStatus() {
   const result = await sendMessage("GET_AUTH_STATUS");
-  if (result.connected) {
-    statusElement.textContent = `Connected as @${result.username}`;
-    connectButton.hidden = true;
-    disconnectButton.hidden = false;
-  } else {
-    statusElement.textContent = "Not connected";
-    connectButton.hidden = false;
-    disconnectButton.hidden = true;
+  if (result.connecting) return followSignIn("WAIT_FOR_LICHESS");
+  showAccount(result);
+}
+
+async function followSignIn(type) {
+  clearError();
+  connectButton.hidden = false;
+  connectButton.disabled = true;
+  statusElement.textContent = "Finish signing in to Lichess in the other window.";
+  try {
+    const result = await sendMessage(type);
+    showAccount(result);
+  } catch (error) {
+    showAccount({ connected: false });
+    showError(error.message);
   }
 }
 
-connectButton.addEventListener("click", async () => {
-  clearError();
-  connectButton.disabled = true;
-  statusElement.textContent = "Connecting to Lichess…";
-  try {
-    await sendMessage("CONNECT_LICHESS");
-    await refreshStatus();
-  } catch (error) {
-    statusElement.textContent = "Not connected";
-    showError(error.message);
-  } finally {
-    connectButton.disabled = false;
-  }
-});
+connectButton.addEventListener("click", () => followSignIn("CONNECT_LICHESS"));
 
 disconnectButton.addEventListener("click", async () => {
   clearError();
@@ -76,4 +77,25 @@ clearCacheButton.addEventListener("click", async () => {
 refreshStatus().catch((error) => {
   statusElement.textContent = "Could not read connection status";
   showError(error.message);
+});
+
+const reviewButton = document.querySelector("#show-review");
+reviewButton.addEventListener("click", async () => {
+  clearError();
+  reviewButton.disabled = true;
+  reviewButton.textContent = "Checking game…";
+  try {
+    const [tab] = await chrome.tabs.query({ active: true, currentWindow: true });
+    if (!tab?.url?.startsWith("https://www.chess.com/")) {
+      return showError("Open a finished game on www.chess.com first.");
+    }
+    const result = await chrome.tabs.sendMessage(tab.id, { type: "SHOW_REVIEW" });
+    if (result?.ok) window.close();
+    else showError(result?.error || "Could not find a finished game.");
+  } catch {
+    showError("Reload the Chess.com tab, then try again.");
+  } finally {
+    reviewButton.disabled = false;
+    reviewButton.textContent = "Show game review";
+  }
 });

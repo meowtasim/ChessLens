@@ -1,6 +1,6 @@
 # Privacy policy for Chess Game Review Free
 
-Last edited 22 December 2026
+Last edited 29 December 2026
 
 ## Purpose
 
@@ -9,7 +9,7 @@ The extension helps you review completed Chess.com games using your Lichess acco
 ## What the extension reads and sends
 
 - On supported Chess.com game pages, it reads the game page URL and game ID, result, player names, board orientation, visible moves, move labels and available player images. It uses these details to prepare the game record and display a review.
-- If the page lacks usable moves, the extension can request public game archives from Chess.com using the displayed player names. This lookup runs when you select Analyze. It searches the latest two available monthly archives for the relevant game.
+- If the page lacks usable moves, the extension can request public game archives from Chess.com using the displayed player names. This lookup can run when you choose Analyze with Lichess, Download PGN or Show game review. Download PGN saves a local file without submitting the game to Lichess. It searches the latest two available monthly archives for the relevant game.
 - When displaying a review, the extension tries to reuse profile pictures on the page. If needed, it sends player names to the Chess.com public profile API to retrieve avatar URLs. Images may load from Chess.com or images.chesscomfiles.com.
 - Connecting to Lichess uses its authorization flow. The extension obtains an access token and account username. It does not request your password.
 - Selecting Analyze can send a PGN game record to Lichess. This can include names, moves, results and other game metadata. Imported games may be publicly accessible. Only submit games you are comfortable sharing. The extension opens the game on Lichess, attempts to request computer analysis and retrieves analysis data. Existing reports may be refreshed from Lichess to recover suggested moves.
