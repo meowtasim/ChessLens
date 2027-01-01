@@ -423,9 +423,15 @@ window.__C2L.panel = (() => {
     if (!review.drawOverlay(elements.arrow, board, annotation)) return;
     const resize = new ResizeObserver(redraw);
     resize.observe(board);
-    // Only remeasure the board once per frame while Chess.com animates.
+    // Suppress the layer in the dialog insertion task, before the next paint.
+    // Coalesce board geometry changes separately during piece animations.
     let frame;
-    const orientation = new MutationObserver(() => {
+    const orientation = new MutationObserver(records => {
+      if (records.some(record => !board.contains(record.target) || record.type === "childList") &&
+          review.obscured(board)) {
+        hideOverlay();
+        return;
+      }
       if (!frame) frame = requestAnimationFrame(() => { frame = null; redraw(); });
     });
     orientation.observe(document.body, { subtree: true, childList: true, attributes: true,
